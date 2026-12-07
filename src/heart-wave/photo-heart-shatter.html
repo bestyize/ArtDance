@@ -368,33 +368,37 @@
       // Built-in default poetic photo (drawn onto an offscreen canvas)
       // -----------------------------------------------------------------------
       function createDefaultArtwork() {
-        const w = 640;
-        const h = 800;
+        const w = 1024;
+        const h = 1280;
         const off = document.createElement('canvas');
         off.width = w;
         off.height = h;
         const c = off.getContext('2d');
+        c.save();
+        c.scale(1.6, 1.6);
+        const lw = 640;
+        const lh = 800;
 
         // Twilight sakura sky
-        const sky = c.createLinearGradient(0, 0, 0, h * 0.72);
+        const sky = c.createLinearGradient(0, 0, 0, lh * 0.72);
         sky.addColorStop(0.0, '#141536');
         sky.addColorStop(0.32, '#3a2359');
         sky.addColorStop(0.62, '#9a4375');
         sky.addColorStop(0.86, '#eb88a4');
         sky.addColorStop(1.0, '#ffd4c7');
         c.fillStyle = sky;
-        c.fillRect(0, 0, w, h);
+        c.fillRect(0, 0, lw, lh);
 
         // Glowing twilight moon
-        const moonX = w * 0.62;
-        const moonY = h * 0.30;
+        const moonX = lw * 0.62;
+        const moonY = lh * 0.30;
         const halo = c.createRadialGradient(moonX, moonY, 12, moonX, moonY, 220);
         halo.addColorStop(0.0, 'rgba(255, 246, 240, 0.95)');
         halo.addColorStop(0.22, 'rgba(255, 206, 224, 0.58)');
         halo.addColorStop(0.55, 'rgba(218, 124, 178, 0.20)');
         halo.addColorStop(1.0, 'rgba(60, 30, 80, 0)');
         c.fillStyle = halo;
-        c.fillRect(0, 0, w, h);
+        c.fillRect(0, 0, lw, lh);
 
         c.fillStyle = '#fff9f2';
         c.beginPath();
@@ -403,10 +407,10 @@
 
         // Stars
         const rng = createRng(7712);
-        for (let i = 0; i < 110; i++) {
-          const sx = rng() * w;
-          const sy = rng() * h * 0.52;
-          const sr = 0.6 + rng() * 1.8;
+        for (let i = 0; i < 130; i++) {
+          const sx = rng() * lw;
+          const sy = rng() * lh * 0.52;
+          const sr = 0.6 + rng() * 1.6;
           c.fillStyle = 'rgba(255, 244, 252, ' + (0.25 + rng() * 0.7) + ')';
           c.beginPath();
           c.arc(sx, sy, sr, 0, Math.PI * 2);
@@ -416,38 +420,38 @@
         // Distant layered mountains
         c.fillStyle = '#332048';
         c.beginPath();
-        c.moveTo(0, h * 0.66);
-        c.quadraticCurveTo(w * 0.18, h * 0.52, w * 0.42, h * 0.62);
-        c.quadraticCurveTo(w * 0.72, h * 0.48, w, h * 0.60);
-        c.lineTo(w, h * 0.72);
-        c.lineTo(0, h * 0.72);
+        c.moveTo(0, lh * 0.66);
+        c.quadraticCurveTo(lw * 0.18, lh * 0.52, lw * 0.42, lh * 0.62);
+        c.quadraticCurveTo(lw * 0.72, lh * 0.48, lw, lh * 0.60);
+        c.lineTo(lw, lh * 0.72);
+        c.lineTo(0, lh * 0.72);
         c.closePath();
         c.fill();
 
         c.fillStyle = '#201432';
         c.beginPath();
-        c.moveTo(0, h * 0.69);
-        c.quadraticCurveTo(w * 0.28, h * 0.58, w * 0.56, h * 0.67);
-        c.quadraticCurveTo(w * 0.80, h * 0.60, w, h * 0.68);
-        c.lineTo(w, h * 0.74);
-        c.lineTo(0, h * 0.74);
+        c.moveTo(0, lh * 0.69);
+        c.quadraticCurveTo(lw * 0.28, lh * 0.58, lw * 0.56, lh * 0.67);
+        c.quadraticCurveTo(lw * 0.80, lh * 0.60, lw, lh * 0.68);
+        c.lineTo(lw, lh * 0.74);
+        c.lineTo(0, lh * 0.74);
         c.closePath();
         c.fill();
 
         // Shimmering water reflection
-        const water = c.createLinearGradient(0, h * 0.67, 0, h);
+        const water = c.createLinearGradient(0, lh * 0.67, 0, lh);
         water.addColorStop(0.0, '#442654');
         water.addColorStop(0.45, '#251a40');
         water.addColorStop(1.0, '#100c22');
         c.fillStyle = water;
-        c.fillRect(0, h * 0.67, w, h * 0.33);
+        c.fillRect(0, lh * 0.67, lw, lh * 0.33);
 
-        for (let i = 0; i < 65; i++) {
-          const ry = h * 0.69 + Math.pow(rng(), 0.85) * h * 0.28;
-          const rw = (18 + rng() * 90) * (0.45 + (ry - h * 0.67) / (h * 0.33));
+        for (let i = 0; i < 75; i++) {
+          const ry = lh * 0.69 + Math.pow(rng(), 0.85) * lh * 0.28;
+          const rw = (18 + rng() * 90) * (0.45 + (ry - lh * 0.67) / (lh * 0.33));
           const rx = moonX + (rng() - 0.5) * 140 - rw * 0.5;
           c.fillStyle = rng() > 0.35 ? 'rgba(255, 206, 224, 0.36)' : 'rgba(255, 245, 236, 0.55)';
-          c.fillRect(rx, ry, rw, 2 + rng() * 2.5);
+          c.fillRect(rx, ry, rw, 2 + rng() * 2.2);
         }
 
         // Foreground sakura branch & blossoms
@@ -455,22 +459,22 @@
         c.lineWidth = 13;
         c.lineCap = 'round';
         c.beginPath();
-        c.moveTo(-10, h * 0.32);
-        c.quadraticCurveTo(w * 0.22, h * 0.26, w * 0.44, h * 0.14);
+        c.moveTo(-10, lh * 0.32);
+        c.quadraticCurveTo(lw * 0.22, lh * 0.26, lw * 0.44, lh * 0.14);
         c.stroke();
 
         c.lineWidth = 7;
         c.beginPath();
-        c.moveTo(w * 0.16, h * 0.27);
-        c.quadraticCurveTo(w * 0.34, h * 0.34, w * 0.52, h * 0.28);
+        c.moveTo(lw * 0.16, lh * 0.27);
+        c.quadraticCurveTo(lw * 0.34, lh * 0.34, lw * 0.52, lh * 0.28);
         c.stroke();
 
         // Sakura clusters
-        for (let i = 0; i < 280; i++) {
+        for (let i = 0; i < 320; i++) {
           const t = rng();
-          const cx = t * w * 0.56 + (rng() - 0.5) * 95;
-          const cy = h * (0.28 - t * 0.14) + (rng() - 0.5) * 115;
-          const r = 4 + rng() * 14;
+          const cx = t * lw * 0.56 + (rng() - 0.5) * 95;
+          const cy = lh * (0.28 - t * 0.14) + (rng() - 0.5) * 115;
+          const r = 3.5 + rng() * 13;
           const pick = rng();
           c.fillStyle = pick > 0.72
             ? 'rgba(255, 234, 244, 0.85)'
@@ -481,23 +485,24 @@
         }
 
         // Drifting petals
-        for (let i = 0; i < 60; i++) {
-          const px = rng() * w;
-          const py = h * 0.18 + rng() * h * 0.76;
+        for (let i = 0; i < 64; i++) {
+          const px = rng() * lw;
+          const py = lh * 0.18 + rng() * lh * 0.76;
           c.save();
           c.translate(px, py);
           c.rotate(rng() * Math.PI);
           c.fillStyle = 'rgba(255, 208, 228, 0.82)';
           c.beginPath();
-          c.ellipse(0, 0, 5.5, 2.8, 0, 0, Math.PI * 2);
+          c.ellipse(0, 0, 5.2, 2.6, 0, 0, Math.PI * 2);
           c.fill();
           c.restore();
         }
 
         // Crisp subtle photo frame border
-        c.strokeStyle = 'rgba(255, 236, 244, 0.82)';
-        c.lineWidth = 8;
-        c.strokeRect(4, 4, w - 8, h - 8);
+        c.strokeStyle = 'rgba(255, 236, 244, 0.84)';
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, lw - 6, lh - 6);
+        c.restore();
 
         return off;
       }
@@ -691,26 +696,40 @@
         const rawAspect = srcW / Math.max(1, srcH);
         const aspect = Math.max(0.55, Math.min(1.75, rawAspect));
 
-        const TARGET_PIXELS = 52000;
+        const TARGET_PIXELS = 64000;
         const cols = Math.max(120, Math.round(Math.sqrt(TARGET_PIXELS * aspect)));
         const rows = Math.max(120, Math.round(TARGET_PIXELS / cols));
         const TOTAL = cols * rows;
 
-        // Sample image into offscreen grid canvas (center-crop if extreme aspect)
+        function drawCropped(ctx, targetW, targetH) {
+          if (rawAspect > aspect) {
+            const cropW = srcH * aspect;
+            ctx.drawImage(imgSource, (srcW - cropW) * 0.5, 0, cropW, srcH, 0, 0, targetW, targetH);
+          } else if (rawAspect < aspect) {
+            const cropH = srcW / aspect;
+            ctx.drawImage(imgSource, 0, (srcH - cropH) * 0.5, srcW, cropH, 0, 0, targetW, targetH);
+          } else {
+            ctx.drawImage(imgSource, 0, 0, targetW, targetH);
+          }
+        }
+
+        // Sample image into offscreen grid canvas for 1:1 particle colors
         const sampleCanvas = document.createElement('canvas');
         sampleCanvas.width = cols;
         sampleCanvas.height = rows;
         const sctx = sampleCanvas.getContext('2d');
-        if (rawAspect > aspect) {
-          const cropW = srcH * aspect;
-          sctx.drawImage(imgSource, (srcW - cropW) * 0.5, 0, cropW, srcH, 0, 0, cols, rows);
-        } else if (rawAspect < aspect) {
-          const cropH = srcW / aspect;
-          sctx.drawImage(imgSource, 0, (srcH - cropH) * 0.5, srcW, cropH, 0, 0, cols, rows);
-        } else {
-          sctx.drawImage(imgSource, 0, 0, cols, rows);
-        }
+        drawCropped(sctx, cols, rows);
         const imgData = sctx.getImageData(0, 0, cols, rows).data;
+
+        // Build WebGL1 power-of-two HD texture canvas (sharp original resolution)
+        const texSize = Math.max(srcW, srcH) > 1024 ? 2048 : 1024;
+        const hdCanvas = document.createElement('canvas');
+        hdCanvas.width = texSize;
+        hdCanvas.height = texSize;
+        const hdCtx = hdCanvas.getContext('2d');
+        hdCtx.fillStyle = '#140c1e';
+        hdCtx.fillRect(0, 0, texSize, texSize);
+        drawCropped(hdCtx, texSize, texSize);
 
         // Photo world dimensions centered slightly above origin
         const photoH = aspect > 1.25 ? 2.15 : 2.55;
@@ -819,6 +838,7 @@
         const aTargetNrm = new Float32Array(TOTAL * 3);
         const aMeta = new Float32Array(TOTAL * 4);
         const aExtra = new Float32Array(TOTAL * 4);
+        const tearMask = new Uint8Array(TOTAL * 4);
 
         for (let r = 0; r < rows; r++) {
           const ny = 1.0 - (r + 0.5) / rows * 2.0;
@@ -871,7 +891,13 @@
             // Crack edges & outer margins tear first; inner shard cores follow right behind
             const edgeBias = (1.0 - edgeGlow) * 0.14;
             const outerBias = (1.0 - Math.min(1.0, Math.hypot(nx, ny) * 0.72)) * 0.12;
-            const tearDelay = Math.max(0.0, Math.min(0.42, sh.delay * 0.65 + edgeBias + outerBias + rng() * 0.06));
+            const dissolveJitter = rng();
+            const tearDelay = Math.max(0.0, Math.min(0.42, sh.delay * 0.65 + edgeBias + outerBias + dissolveJitter * 0.06));
+
+            tearMask[i4] = Math.round(tearDelay * 255);
+            tearMask[i4 + 1] = Math.round(edgeGlow * 255);
+            tearMask[i4 + 2] = Math.round(dissolveJitter * 255);
+            tearMask[i4 + 3] = 255;
 
             aPhotoPos[i3] = px;
             aPhotoPos[i3 + 1] = py;
@@ -912,6 +938,13 @@
 
         return {
           count: TOTAL,
+          cols: cols,
+          rows: rows,
+          photoW: photoW,
+          photoH: photoH,
+          photoCenterY: photoCenterY,
+          hdCanvas: hdCanvas,
+          tearMask: tearMask,
           cellWorld: cellWorld,
           aPhotoPos: aPhotoPos,
           aPhotoCol: aPhotoCol,
@@ -1055,6 +1088,63 @@
           '}'
         ].join('\n');
 
+        const photoVS = [
+          'precision highp float;',
+          'attribute vec4 aPhotoQuad;',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vUv = aPhotoQuad.zw;',
+          '  vLocalPos = aPhotoQuad.xy;',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
+          '  float ct = cos(tilt);',
+          '  float st = sin(tilt);',
+          '  vec3 pPos = vec3(aPhotoQuad.x * ct, aPhotoQuad.y + sin(uTime * 1.35) * 0.045, aPhotoQuad.x * st);',
+          '  gl_Position = uProj * uView * vec4(pPos, 1.0);',
+          '}'
+        ].join('\n');
+
+        const photoFS = [
+          'precision highp float;',
+          'uniform sampler2D uPhotoTex;',
+          'uniform sampler2D uTearTex;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform vec2 uGridSize;',
+          'uniform vec3 uCrackColor;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vec4 tear = texture2D(uTearTex, vUv);',
+          '  float tearDelay = tear.r;',
+          '  float edgeGlow = tear.g;',
+          '  float jitter = tear.b;',
+          '  float localP = clamp((uMorph - tearDelay * 0.56) / (1.0 - tearDelay * 0.56), 0.0, 1.0);',
+          '  float dissolveAt = 0.075 + jitter * 0.025;',
+          '  if (localP > dissolveAt) discard;',
+          '',
+          '  float pixAmount = smoothstep(0.012, 0.085, localP);',
+          '  vec2 pixUv = (floor(vUv * uGridSize) + 0.5) / uGridSize;',
+          '  vec2 sampleUv = mix(vUv, pixUv, pixAmount);',
+          '  vec3 col = texture2D(uPhotoTex, sampleUv).rgb;',
+          '',
+          '  // Subtle floating light sheen & crisp edge rim',
+          '  float sheen = exp(-pow((vLocalPos.x * 0.65 + vLocalPos.y * 0.45 - sin(uTime * 0.9) * 1.35) * 3.2, 2.0)) * 0.08 * (1.0 - smoothstep(0.0, 0.12, localP));',
+          '  float rimDist = max(abs(vUv.x - 0.5), abs(vUv.y - 0.5));',
+          '  float borderGlow = smoothstep(0.492, 0.50, rimDist) * 0.18 * (1.0 - smoothstep(0.0, 0.06, localP));',
+          '  col += vec3(sheen + borderGlow);',
+          '',
+          '  // Glowing Voronoi fracture cracks just before tearing apart',
+          '  float crackFlash = edgeGlow * smoothstep(0.005, 0.045, localP);',
+          '  col = mix(col, uCrackColor, crackFlash * 0.90);',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
         const particleVS = [
           'precision highp float;',
           'attribute vec3 aPhotoPos;',
@@ -1117,7 +1207,7 @@
           '',
           '  // 1) Floating 3D photo position (gentle levitation + soft tilt)',
           '  vec3 pPos = vec3(aPhotoPos.xy, 0.0);',
-          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, localP));',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
           '  float ct = cos(tilt);',
           '  float st = sin(tilt);',
           '  pPos = vec3(pPos.x * ct - pPos.z * st, pPos.y + sin(uTime * 1.35) * 0.045, pPos.x * st + pPos.z * ct);',
@@ -1245,10 +1335,11 @@
           '  gl_Position = uProj * viewPos;',
           '',
           '  float dist = max(0.5, -viewPos.z);',
-          '  float cellPx = (uCellPx / dist) * 1.48;',
+          '  float emerge = smoothstep(0.055, 0.095, localP);',
+          '  float cellPx = (uCellPx / dist) * 1.28;',
           '  float particlePx = baseSize * lifeScale * (uScalePx / dist);',
-          '  vCrystal = smoothstep(0.03, 0.24, localP);',
-          '  float pxSize = mix(cellPx, particlePx, vCrystal);',
+          '  vCrystal = smoothstep(0.07, 0.26, localP);',
+          '  float pxSize = mix(cellPx, particlePx, vCrystal) * emerge;',
           '',
           '  if (uPass > 0.5) {',
           '    float glowMask = max(step(0.15, glow) * smoothstep(0.45, 0.92, localP), crackFlash * 0.95);',
@@ -1256,7 +1347,7 @@
           '    vAlpha = (0.075 + 0.08 * glow + 0.08 * sparkle + crackFlash * 0.22) * lifeScale * glowMask;',
           '  } else {',
           '    pxSize *= (1.0 + 0.30 * sparkle);',
-          '    vAlpha = 1.0;',
+          '    vAlpha = emerge;',
           '  }',
           '',
           '  vColor = col;',
@@ -1306,11 +1397,20 @@
         ].join('\n');
 
         const bgProg = createProgram(gl, bgVS, bgFS);
+        const photoProg = createProgram(gl, photoVS, photoFS);
         const pProg = createProgram(gl, particleVS, particleFS);
 
         const quadBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        const photoQuadBuf = gl.createBuffer();
+        const photoTex = gl.createTexture();
+        const tearTex = gl.createTexture();
+        const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+          || gl.getExtension('MOZ_EXT_texture_filter_anisotropic')
+          || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+        const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
 
         const buffers = {
           aPhotoPos: gl.createBuffer(),
@@ -1337,6 +1437,41 @@
             gl.bindBuffer(gl.ARRAY_BUFFER, buffers[entries[i][0]]);
             gl.bufferData(gl.ARRAY_BUFFER, entries[i][1], gl.STATIC_DRAW);
           }
+
+          // Update HD floating photo quad geometry
+          const hw = dataObj.photoW * 0.5;
+          const hh = dataObj.photoH * 0.5;
+          const cy = dataObj.photoCenterY;
+          gl.bindBuffer(gl.ARRAY_BUFFER, photoQuadBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -hw, cy + hh, 0, 0,
+            -hw, cy - hh, 0, 1,
+             hw, cy + hh, 1, 0,
+             hw, cy - hh, 1, 1
+          ]), gl.STATIC_DRAW);
+
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+
+          // Upload POT HD photo texture with mipmaps & anisotropic filtering
+          gl.bindTexture(gl.TEXTURE_2D, photoTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.hdCanvas);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          if (anisoExt && maxAniso > 1) {
+            gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+          }
+
+          // Upload synchronized Voronoi tear mask texture (NPOT-safe)
+          gl.bindTexture(gl.TEXTURE_2D, tearTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, dataObj.cols, dataObj.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.tearMask);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         }
         uploadDataToGPU(currentData);
 
@@ -1352,6 +1487,18 @@
           uAspect: gl.getUniformLocation(bgProg, 'uAspect'),
           uNebulaTop: gl.getUniformLocation(bgProg, 'uNebulaTop'),
           uNebulaBottom: gl.getUniformLocation(bgProg, 'uNebulaBottom')
+        };
+
+        const photoLoc = {
+          aPhotoQuad: gl.getAttribLocation(photoProg, 'aPhotoQuad'),
+          uView: gl.getUniformLocation(photoProg, 'uView'),
+          uProj: gl.getUniformLocation(photoProg, 'uProj'),
+          uTime: gl.getUniformLocation(photoProg, 'uTime'),
+          uMorph: gl.getUniformLocation(photoProg, 'uMorph'),
+          uGridSize: gl.getUniformLocation(photoProg, 'uGridSize'),
+          uCrackColor: gl.getUniformLocation(photoProg, 'uCrackColor'),
+          uPhotoTex: gl.getUniformLocation(photoProg, 'uPhotoTex'),
+          uTearTex: gl.getUniformLocation(photoProg, 'uTearTex')
         };
 
         const pLoc = {
@@ -1454,7 +1601,7 @@
 
           const aspect = width / height;
           const portraitAdjust = aspect < 1.0 ? Math.min(1.85, 1.08 / Math.max(0.45, aspect)) : 1.0;
-          const camDist = 5.45 * portraitAdjust / camera.zoom;
+          const camDist = 5.75 * portraitAdjust / camera.zoom;
 
           const proj = buildPerspective(fovRad, aspect, 0.1, 40.0);
           const view = buildViewMatrix(camera.yaw, camera.pitch, camDist);
@@ -1476,6 +1623,31 @@
           gl.uniform3fv(bgLoc.uNebulaTop, mode.nebulaTop);
           gl.uniform3fv(bgLoc.uNebulaBottom, mode.nebulaBottom);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          // Pass 0.5: HD 3D Floating Photo Quad (dissolves along Voronoi cracks)
+          if (seq.morph < 0.72) {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            gl.useProgram(photoProg);
+            bindAttr(photoQuadBuf, photoLoc.aPhotoQuad, 4);
+            gl.uniformMatrix4fv(photoLoc.uView, false, view);
+            gl.uniformMatrix4fv(photoLoc.uProj, false, proj);
+            gl.uniform1f(photoLoc.uTime, animTime);
+            gl.uniform1f(photoLoc.uMorph, seq.morph);
+            gl.uniform2f(photoLoc.uGridSize, currentData.cols, currentData.rows);
+            gl.uniform3fv(photoLoc.uCrackColor, mode.crackColor);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, photoTex);
+            gl.uniform1i(photoLoc.uPhotoTex, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, tearTex);
+            gl.uniform1i(photoLoc.uTearTex, 1);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
 
           // Particle program
           gl.useProgram(pProg);
