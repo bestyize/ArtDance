@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>粒子爱心 · 星海绽放</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #130b1b 0%, #09060e 48%, #040307 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    .controls {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(16, 12, 24, 0.56);
+      border: 1px solid rgba(255, 214, 232, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: opacity 0.45s ease, transform 0.35s ease;
+    }
+
+    .controls.idle {
+      opacity: 0.34;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      outline: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(248, 238, 245, 0.9);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 178, 212, 0.18);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff2f8, #e877a6 55%, #888ee6);
+      box-shadow: 0 0 8px rgba(244, 150, 194, 0.65);
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn[data-palette="1"] .ctrl-swatch {
+      background: linear-gradient(135deg, #f0f6ff, #b87dff 55%, #4de0e8);
+      box-shadow: 0 0 8px rgba(176, 128, 255, 0.7);
+    }
+
+    .ctrl-btn[data-palette="2"] .ctrl-swatch {
+      background: linear-gradient(135deg, #fff9e6, #ffae64 55%, #d65a7e);
+      box-shadow: 0 0 8px rgba(255, 178, 102, 0.7);
+    }
+
+    @media (max-width: 640px) {
+      .controls {
+        right: 12px;
+        bottom: 14px;
+        padding: 5px;
+        gap: 4px;
+      }
+
+      .ctrl-btn {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="3D粒子爱心动画"></canvas>
+
+  <div class="controls" id="controls" role="toolbar" aria-label="动画控制">
+    <button class="ctrl-btn" id="btn-replay" type="button" title="重新播放开场绽放 (R)">重播绽放</button>
+    <button class="ctrl-btn" id="btn-palette" type="button" data-palette="0" title="切换星海配色">
+      <span class="ctrl-swatch" aria-hidden="true"></span>
+      <span id="palette-label">樱粉星海</span>
+    </button>
+    <button class="ctrl-btn" id="btn-pause" type="button" title="暂停或继续动画 (Space)">暂停</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('stage');
+      const controlsEl = document.getElementById('controls');
+      const btnReplay = document.getElementById('btn-replay');
+      const btnPalette = document.getElementById('btn-palette');
+      const paletteLabel = document.getElementById('palette-label');
+      const btnPause = document.getElementById('btn-pause');
+
+      const PALETTES = [
+        {
+          name: '樱粉星海',
+          heartDeep: [0.20, 0.04, 0.12],
+          heartMid: [0.87, 0.45, 0.64],
+          heartBright: [1.0, 0.87, 0.93],
+          silverIntro: [0.90, 0.92, 0.98],
+          floorCenter: [0.96, 0.54, 0.73],
+          floorMid: [0.76, 0.63, 0.90],
+          floorOuter: [0.53, 0.59, 0.88],
+          floorShadow: [0.14, 0.12, 0.27],
+          nebulaTop: [0.40, 0.12, 0.25],
+          nebulaBottom: [0.22, 0.18, 0.44]
+        },
+        {
+          name: '极光幻紫',
+          heartDeep: [0.12, 0.06, 0.26],
+          heartMid: [0.68, 0.45, 0.96],
+          heartBright: [0.94, 0.90, 1.0],
+          silverIntro: [0.86, 0.94, 1.0],
+          floorCenter: [0.82, 0.55, 1.0],
+          floorMid: [0.46, 0.73, 0.95],
+          floorOuter: [0.29, 0.84, 0.88],
+          floorShadow: [0.09, 0.18, 0.32],
+          nebulaTop: [0.25, 0.12, 0.44],
+          nebulaBottom: [0.10, 0.25, 0.38]
+        },
+        {
+          name: '炽金流光',
+          heartDeep: [0.24, 0.07, 0.06],
+          heartMid: [0.96, 0.55, 0.34],
+          heartBright: [1.0, 0.94, 0.82],
+          silverIntro: [1.0, 0.95, 0.88],
+          floorCenter: [1.0, 0.68, 0.44],
+          floorMid: [0.91, 0.47, 0.55],
+          floorOuter: [0.56, 0.42, 0.74],
+          floorShadow: [0.18, 0.11, 0.24],
+          nebulaTop: [0.42, 0.17, 0.12],
+          nebulaBottom: [0.26, 0.13, 0.28]
+        }
+      ];
+
+      let paletteIndex = 0;
+      let paused = false;
+      let animTime = 0;
+      let lastFrameMs = performance.now();
+      let idleTimer = 0;
+
+      // Orbit & interaction state
+      const camera = {
+        yaw: 0.08,
+        pitch: 0.055,
+        targetYaw: 0.08,
+        targetPitch: 0.055,
+        zoom: 1.0,
+        targetZoom: 1.0,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        idleSeconds: 0
+      };
+
+      const pointer = {
+        x: 0,
+        z: 0,
+        strength: 0,
+        targetStrength: 0
+      };
+
+      function bumpIdle() {
+        controlsEl.classList.remove('idle');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () {
+          controlsEl.classList.add('idle');
+        }, 3200);
+      }
+      bumpIdle();
+
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Taubin 3D implicit heart:
+      // F(x,y,z) = (x^2 + 2.25*z^2 + y^2 - 1)^3 - x^2*y^3 - 0.1125*z^2*y^3
+      // Oriented with +Y up, X horizontal width, Z front-back depth
+      function evalHeart(x, y, z) {
+        const x2 = x * x;
+        const y2 = y * y;
+        const z2 = z * z;
+        const y3 = y2 * y;
+        const a = x2 + 2.25 * z2 + y2 - 1.0;
+        const a2 = a * a;
+        const f = a2 * a - x2 * y3 - 0.1125 * z2 * y3;
+        const dfdx = 6.0 * a2 * x - 2.0 * x * y3;
+        const dfdy = 6.0 * a2 * y - 3.0 * x2 * y2 - 0.3375 * z2 * y2;
+        const dfdz = 13.5 * a2 * z - 0.225 * z * y3;
+        return { f: f, gx: dfdx, gy: dfdy, gz: dfdz };
+      }
+
+      function generateParticles() {
+        const rng = createRng(20261207);
+
+        const CORE_COUNT = 28500;
+        const WING_COUNT = 8500;
+        const STREAM_COUNT = 2100;
+        const FLOOR_COUNT = 12900;
+        const TOTAL = CORE_COUNT + WING_COUNT + STREAM_COUNT + FLOOR_COUNT;
+
+        // Packed attributes:
+        // aPos (3): x, y, z
+        // aNormal (3): nx, ny, nz
+        // aMeta (4): birth, seed, layer, baseSize
+        // aExtra (4): tone, glow, aspect, speed
+        const pos = new Float32Array(TOTAL * 3);
+        const norm = new Float32Array(TOTAL * 3);
+        const meta = new Float32Array(TOTAL * 4);
+        const extra = new Float32Array(TOTAL * 4);
+
+        const HEART_OFFSET_Y = 0.54;
+        const HEART_SCALE = 1.06;
+
+        let idx = 0;
+
+        function pushParticle(px, py, pz, nx, ny, nz, birth, seed, layer, baseSize, tone, glow, aspect, speed) {
+          const i3 = idx * 3;
+          const i4 = idx * 4;
+          pos[i3] = px;
+          pos[i3 + 1] = py;
+          pos[i3 + 2] = pz;
+
+          const len = Math.hypot(nx, ny, nz) || 1.0;
+          norm[i3] = nx / len;
+          norm[i3 + 1] = ny / len;
+          norm[i3 + 2] = nz / len;
+
+          meta[i4] = birth;
+          meta[i4 + 1] = seed;
+          meta[i4 + 2] = layer;
+          meta[i4 + 3] = baseSize;
+
+          extra[i4] = tone;
+          extra[i4 + 1] = glow;
+          extra[i4 + 2] = aspect;
+          extra[i4 + 3] = speed;
+          idx++;
+        }
+
+        function sampleHeartPoint(targetListBias) {
+          for (let attempt = 0; attempt < 96; attempt++) {
+            let x = (rng() * 2 - 1) * 1.25;
+            let y = -1.12 + rng() * 2.48;
+            let z = (rng() * 2 - 1) * 0.82;
+
+            // Optional bias toward flanks for wing generation
+            if (targetListBias) {
+              x = (rng() < 0.5 ? -1 : 1) * (0.34 + rng() * 0.90);
+              y = -0.58 + rng() * 1.42;
+            }
+
+            let res = null;
+            let ok = true;
+            for (let it = 0; it < 6; it++) {
+              res = evalHeart(x, y, z);
+              const g2 = res.gx * res.gx + res.gy * res.gy + res.gz * res.gz;
+              if (g2 < 1e-6) {
+                ok = false;
+                break;
+              }
+              const step = res.f / g2;
+              x -= res.gx * step;
+              y -= res.gy * step;
+              z -= res.gz * step;
+            }
+            if (!ok) continue;
+
+            res = evalHeart(x, y, z);
+            const gLen = Math.hypot(res.gx, res.gy, res.gz);
+            if (Math.abs(res.f) < 0.015 && gLen > 1e-4 && Math.abs(x) < 1.35 && y > -1.25 && y < 1.42) {
+              return {
+                x: x,
+                y: y,
+                z: z,
+                nx: res.gx / gLen,
+                ny: res.gy / gLen,
+                nz: res.gz / gLen
+              };
+            }
+          }
+          return null;
+        }
+
+        // Layer 0: Core 3D Heart
+        for (let i = 0; i < CORE_COUNT; i++) {
+          const h = sampleHeartPoint(false);
+          if (!h) {
+            i--;
+            continue;
+          }
+
+          const isShell = rng() < 0.78;
+          let x = h.x;
+          let y = h.y;
+          let z = h.z;
+
+          if (isShell) {
+            const jitter = (rng() - 0.45) * 0.055;
+            x += h.nx * jitter;
+            y += h.ny * jitter;
+            z += h.nz * jitter;
+          } else {
+            // Interior volume gives rich dark plum crevices behind bright front flakes
+            const radial = 0.58 + Math.pow(rng(), 0.55) * 0.38;
+            x *= radial;
+            y *= radial;
+            z *= radial;
+          }
+
+          const px = x * HEART_SCALE;
+          const py = y * HEART_SCALE + HEART_OFFSET_Y;
+          const pz = z * HEART_SCALE;
+
+          // ~10% early silver stardust outline appearing right at t=0
+          const isEarly = isShell && rng() < 0.115;
+          const birth = isEarly ? rng() * 0.08 : 0.12 + Math.pow(rng(), 0.92) * 0.88;
+
+          // Hero larger flakes mixed with fine glitter dust
+          const rSize = rng();
+          const baseSize = rSize > 0.94
+            ? 2.25 + rng() * 1.45
+            : (rSize > 0.72 ? 1.35 + rng() * 0.85 : 0.72 + rng() * 0.65);
+
+          const tone = isShell ? 0.35 + rng() * 0.65 : rng() * 0.38;
+          const glow = isShell && rng() < 0.24 ? 0.65 + rng() * 0.35 : 0.0;
+          const aspect = 0.58 + rng() * 0.82;
+          const speed = 0.6 + rng() * 1.4;
+
+          pushParticle(px, py, pz, h.nx, h.ny, h.nz, birth, rng(), 0.0, baseSize, tone, glow, aspect, speed);
+        }
+
+        // Layer 1: Billowing Flank Petal Curtains / Wave Wings
+        for (let i = 0; i < WING_COUNT; i++) {
+          const h = sampleHeartPoint(true);
+          if (!h || Math.abs(h.x) < 0.28 || h.y < -0.62 || h.y > 0.85) {
+            i--;
+            continue;
+          }
+
+          const px = h.x * HEART_SCALE;
+          const py = h.y * HEART_SCALE + HEART_OFFSET_Y;
+          const pz = h.z * HEART_SCALE;
+
+          // Group particles slightly in spatial phase so adjacent particles form silky wave curtains
+          const waveBand = Math.sin(h.y * 4.2 + Math.abs(h.x) * 3.1) * 0.12;
+          const seed = (rng() * 0.82 + 0.18 + waveBand + 1.0) % 1.0;
+
+          const rSize = rng();
+          const baseSize = rSize > 0.91
+            ? 2.1 + rng() * 1.25
+            : 0.8 + rng() * 1.1;
+
+          const tone = 0.42 + rng() * 0.58;
+          const glow = rng() < 0.20 ? 0.55 + rng() * 0.45 : 0.0;
+          const aspect = 0.55 + rng() * 0.9;
+          const speed = 0.19 + rng() * 0.15;
+
+          pushParticle(px, py, pz, h.nx, h.ny, h.nz, 0.32 + rng() * 0.45, seed, 1.0, baseSize, tone, glow, aspect, speed);
+        }
+
+        // Layer 2: Vertical Rising & Falling Particle Stream (airy floating sparks)
+        for (let i = 0; i < STREAM_COUNT; i++) {
+          const angle = rng() * Math.PI * 2;
+          const radius = Math.pow(rng(), 0.58) * 0.78;
+          const isRising = rng() < 0.36;
+          const px = Math.cos(angle) * radius;
+          const pz = Math.sin(angle) * radius * 0.85;
+          const py = -0.35 - rng() * 0.98;
+
+          const rSize = rng();
+          const baseSize = rSize > 0.84
+            ? 2.45 + rng() * 1.55
+            : 0.85 + rng() * 1.15;
+
+          const tone = isRising ? 0.55 + rng() * 0.45 : 0.35 + rng() * 0.65;
+          const glow = rng() < 0.30 ? 0.55 + rng() * 0.45 : 0.0;
+          const aspect = 0.52 + rng() * 0.88;
+          const speed = (isRising ? -1.0 : 1.0) * (0.20 + rng() * 0.22);
+
+          pushParticle(
+            px,
+            py,
+            pz,
+            Math.cos(angle),
+            isRising ? 0.65 : -0.65,
+            Math.sin(angle),
+            0.06 + rng() * 0.55,
+            rng(),
+            2.0,
+            baseSize,
+            tone,
+            glow,
+            aspect,
+            speed
+          );
+        }
+
+        // Layer 3: Cosmic Ripple Sea / Particle Floor Bed
+        for (let i = 0; i < FLOOR_COUNT; i++) {
+          // Non-uniform radial distribution: lush center & mid-rings, soft wide wings
+          const u = rng();
+          const r = Math.pow(u, 0.70) * 2.85;
+          const theta = rng() * Math.PI * 2;
+
+          // Slightly wider horizontally like the video floor bed
+          const px = Math.cos(theta) * r * (1.12 + 0.08 * Math.sin(theta * 2.0));
+          const pz = Math.sin(theta) * r * 0.88;
+          const py = -1.32 + (rng() - 0.5) * 0.035;
+
+          // Early sparse floor specks match frame 1 of the video
+          const isEarly = rng() < 0.12;
+          const birth = isEarly ? rng() * 0.08 : 0.10 + Math.pow(rng(), 0.85) * 0.80;
+
+          const rSize = rng();
+          const baseSize = rSize > 0.91
+            ? 2.35 + rng() * 1.55
+            : (rSize > 0.62 ? 1.3 + rng() * 0.95 : 0.72 + rng() * 0.65);
+
+          const tone = rng();
+          const glow = rng() < 0.22 ? 0.5 + rng() * 0.5 : 0.0;
+          const aspect = 0.58 + rng() * 0.84;
+          const speed = 0.5 + rng() * 1.2;
+
+          pushParticle(
+            px,
+            py,
+            pz,
+            Math.cos(theta) * 0.25,
+            0.96,
+            Math.sin(theta) * 0.25,
+            birth,
+            rng(),
+            3.0,
+            baseSize,
+            tone,
+            glow,
+            aspect,
+            speed
+          );
+        }
+
+        return {
+          count: TOTAL,
+          pos: pos,
+          norm: norm,
+          meta: meta,
+          extra: extra
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // WebGL1 Renderer
+      // -----------------------------------------------------------------------
+      const gl = canvas.getContext('webgl', {
+        alpha: true,
+        antialias: true,
+        depth: true,
+        premultipliedAlpha: false,
+        powerPreference: 'high-performance'
+      }) || canvas.getContext('experimental-webgl', {
+        alpha: true,
+        antialias: true,
+        depth: true
+      });
+
+      const data = generateParticles();
+
+      function createShader(glCtx, type, source) {
+        const shader = glCtx.createShader(type);
+        glCtx.shaderSource(shader, source);
+        glCtx.compileShader(shader);
+        if (!glCtx.getShaderParameter(shader, glCtx.COMPILE_STATUS)) {
+          const msg = glCtx.getShaderInfoLog(shader);
+          glCtx.deleteShader(shader);
+          throw new Error('Shader compile error: ' + msg);
+        }
+        return shader;
+      }
+
+      function createProgram(glCtx, vsSrc, fsSrc) {
+        const prog = glCtx.createProgram();
+        const vs = createShader(glCtx, glCtx.VERTEX_SHADER, vsSrc);
+        const fs = createShader(glCtx, glCtx.FRAGMENT_SHADER, fsSrc);
+        glCtx.attachShader(prog, vs);
+        glCtx.attachShader(prog, fs);
+        glCtx.linkProgram(prog);
+        glCtx.deleteShader(vs);
+        glCtx.deleteShader(fs);
+        if (!glCtx.getProgramParameter(prog, glCtx.LINK_STATUS)) {
+          const msg = glCtx.getProgramInfoLog(prog);
+          glCtx.deleteProgram(prog);
+          throw new Error('Program link error: ' + msg);
+        }
+        return prog;
+      }
+
+      function buildPerspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1.0 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function buildViewMatrix(yaw, pitch, dist) {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+
+        // Camera orbits around target (0, -0.16, 0)
+        const targetY = -0.16;
+        const eyeX = dist * cp * sy;
+        const eyeY = targetY + dist * sp;
+        const eyeZ = dist * cp * cy;
+
+        // Forward = normalize(target - eye)
+        let fx = -eyeX;
+        let fy = targetY - eyeY;
+        let fz = -eyeZ;
+        const fLen = Math.hypot(fx, fy, fz) || 1;
+        fx /= fLen;
+        fy /= fLen;
+        fz /= fLen;
+
+        // Right = normalize(cross(forward, worldUp))
+        let rx = -fz;
+        let ry = 0;
+        let rz = fx;
+        const rLen = Math.hypot(rx, ry, rz) || 1;
+        rx /= rLen;
+        ry /= rLen;
+        rz /= rLen;
+
+        // Up = cross(right, forward)
+        const ux = ry * fz - rz * fy;
+        const uy = rz * fx - rx * fz;
+        const uz = rx * fy - ry * fx;
+
+        return new Float32Array([
+          rx, ux, -fx, 0,
+          ry, uy, -fy, 0,
+          rz, uz, -fz, 0,
+          -(rx * eyeX + ry * eyeY + rz * eyeZ),
+          -(ux * eyeX + uy * eyeY + uz * eyeZ),
+          (fx * eyeX + fy * eyeY + fz * eyeZ),
+          1
+        ]);
+      }
+
+      function runWebGL() {
+        const bgVS = [
+          'attribute vec2 aQuad;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vUv = aQuad * 0.5 + 0.5;',
+          '  gl_Position = vec4(aQuad, 0.0, 1.0);',
+          '}'
+        ].join('\n');
+
+        const bgFS = [
+          'precision mediump float;',
+          'varying vec2 vUv;',
+          'uniform float uTime;',
+          'uniform float uAspect;',
+          'uniform vec3 uNebulaTop;',
+          'uniform vec3 uNebulaBottom;',
+          'void main() {',
+          '  vec2 p = vUv - 0.5;',
+          '  p.x *= uAspect;',
+          '  float intro = smoothstep(0.2, 3.0, uTime);',
+          '  float pulse = 1.0 + 0.06 * sin(uTime * 2.2);',
+          '  vec2 topC = p - vec2(0.0, 0.13);',
+          '  float gTop = exp(-dot(topC, topC) * 4.4) * 0.25 * intro * pulse;',
+          '  vec2 botC = vec2(p.x * 0.58, (p.y + 0.31) * 1.75);',
+          '  float gBot = exp(-dot(botC, botC) * 5.2) * 0.28 * smoothstep(0.0, 2.2, uTime);',
+          '  vec3 col = uNebulaTop * gTop + uNebulaBottom * gBot;',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
+        const particleVS = [
+          'precision highp float;',
+          'attribute vec3 aPos;',
+          'attribute vec3 aNormal;',
+          'attribute vec4 aMeta;',
+          'attribute vec4 aExtra;',
+          '',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uScalePx;',
+          'uniform float uPass;',
+          'uniform float uMaxPointSize;',
+          'uniform vec3 uPointer;',
+          '',
+          'uniform vec3 uHeartDeep;',
+          'uniform vec3 uHeartMid;',
+          'uniform vec3 uHeartBright;',
+          'uniform vec3 uSilverIntro;',
+          'uniform vec3 uFloorCenter;',
+          'uniform vec3 uFloorMid;',
+          'uniform vec3 uFloorOuter;',
+          'uniform vec3 uFloorShadow;',
+          '',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vSpeed;',
+          'varying float vAlpha;',
+          '',
+          'float heartbeat(float t) {',
+          '  float phase = mod(t * 0.92, 1.0);',
+          '  float b1 = exp(-pow((phase - 0.14) / 0.075, 2.0));',
+          '  float b2 = 0.62 * exp(-pow((phase - 0.30) / 0.085, 2.0));',
+          '  return (b1 + b2) * smoothstep(1.2, 3.0, t);',
+          '}',
+          '',
+          'void main() {',
+          '  float birth = aMeta.x;',
+          '  float seed = aMeta.y;',
+          '  float layer = aMeta.z;',
+          '  float baseSize = aMeta.w;',
+          '  float tone = aExtra.x;',
+          '  float glow = aExtra.y;',
+          '  vAspect = aExtra.z;',
+          '  vSpeed = aExtra.w;',
+          '  vSeed = seed;',
+          '',
+          '  vec3 pos = aPos;',
+          '  vec3 nrm = normalize(aNormal);',
+          '  float beat = heartbeat(uTime);',
+          '  float lifeScale = 1.0;',
+          '  float colorBloom = smoothstep(0.65, 2.85, uTime);',
+          '  float swirl = 0.0;',
+          '',
+          '  if (layer < 0.5) {',
+          '    // Layer 0: Core 3D Heart',
+          '    float tBirth = birth * 3.15;',
+          '    float appear = smoothstep(tBirth, tBirth + 0.55, uTime);',
+          '    float earlyMask = step(birth, 0.11);',
+          '    appear = max(appear, earlyMask * smoothstep(0.0, 0.25, uTime));',
+          '    lifeScale = appear;',
+          '',
+          '    // Gentle organic breathing + double-pulse beat',
+          '    vec3 center = vec3(0.0, 0.54, 0.0);',
+          '    vec3 rel = pos - center;',
+          '    float micro = sin(uTime * 1.45 + seed * 18.0 + pos.y * 2.5) * 0.015;',
+          '    float beatExpand = 1.0 + beat * 0.042 + micro;',
+          '    pos = center + rel * beatExpand;',
+          '    pos += nrm * (beat * 0.022);',
+          '  } else if (layer < 1.5) {',
+          '    // Layer 1: Billowing Flank Petal Curtains / Wave Wings',
+          '    float wingGate = smoothstep(1.25, 2.9, uTime);',
+          '    float age = fract(seed + uTime * vSpeed);',
+          '    float fadeIn = smoothstep(0.0, 0.16, age);',
+          '    float fadeOut = 1.0 - smoothstep(0.54, 1.0, age);',
+          '    lifeScale = wingGate * fadeIn * fadeOut;',
+          '',
+          '    float side = pos.x >= 0.0 ? 1.0 : -1.0;',
+          '    float waveA = sin(pos.y * 4.2 + uTime * 1.9 + side * 0.8 + age * 2.2);',
+          '    float waveB = cos(pos.z * 3.6 - uTime * 1.6 + pos.y * 2.4);',
+          '    float curl = sin(age * 3.14159265);',
+          '    float flare = pow(age, 0.72) * (0.40 + 0.22 * waveA) * (0.65 + 0.35 * curl);',
+          '    pos.x += side * flare * (0.68 + 0.28 * abs(nrm.x));',
+          '    pos.z += (nrm.z * 0.32 + 0.18 * waveB) * age;',
+          '    pos.y += (0.09 * waveA - 0.38 * age * age) * (0.72 + 0.28 * seed);',
+          '    swirl = age;',
+          '  } else if (layer < 2.5) {',
+          '    // Layer 2: Vertical Rising & Falling Particle Stream',
+          '    float streamGate = smoothstep(0.35, 1.75, uTime);',
+          '    float dir = vSpeed >= 0.0 ? 1.0 : -1.0;',
+          '    float age = fract(seed + uTime * abs(vSpeed));',
+          '    float t = dir > 0.0 ? age : (1.0 - age);',
+          '    float yTop = -0.32;',
+          '    float yBot = -1.30;',
+          '    pos.y = mix(yTop, yBot, t);',
+          '    // Loose airy cone scatter between heart tip and floor',
+          '    float cone = mix(0.45, 1.48, pow(t, 1.05));',
+          '    float ang = uTime * (0.55 + seed * 0.75) * dir + seed * 12.0;',
+          '    vec2 radial = aPos.xz * cone;',
+          '    float c = cos(ang * 0.35);',
+          '    float s = sin(ang * 0.35);',
+          '    pos.x = radial.x * c - radial.y * s + sin(uTime * 1.4 + seed * 19.0) * 0.06;',
+          '    pos.z = radial.x * s + radial.y * c;',
+          '    float edgeFade = smoothstep(0.0, 0.16, age) * (1.0 - smoothstep(0.80, 1.0, age));',
+          '    lifeScale = streamGate * edgeFade;',
+          '  } else {',
+          '    // Layer 3: Cosmic Ripple Sea / Particle Floor Bed',
+          '    float tBirth = birth * 2.5;',
+          '    float appear = smoothstep(tBirth, tBirth + 0.55, uTime);',
+          '    float earlyMask = step(birth, 0.12);',
+          '    appear = max(appear, earlyMask * smoothstep(0.0, 0.25, uTime));',
+          '    lifeScale = appear;',
+          '',
+          '    float r = length(pos.xz);',
+          '    float theta = atan(pos.z, pos.x);',
+          '    float rot = uTime * 0.055 * (1.0 / (1.0 + r * 0.55));',
+          '    float cr = cos(rot);',
+          '    float sr = sin(rot);',
+          '    vec2 xz = vec2(pos.x * cr - pos.z * sr, pos.x * sr + pos.z * cr);',
+          '    pos.x = xz.x;',
+          '    pos.z = xz.y;',
+          '',
+          '    float centerMound = 0.28 * exp(-r * r * 1.25) * smoothstep(0.5, 2.5, uTime);',
+          '    float ripplePhase = sin(r * 7.6 - uTime * 2.65 + sin(theta * 3.0) * 0.35);',
+          '    float ripple = ripplePhase * 0.068 * exp(-r * 0.34);',
+          '    float swell = cos(pos.x * 2.1 + uTime * 0.9) * sin(pos.z * 2.1 - uTime * 0.8) * 0.032;',
+          '    float pDist = length(pos.xz - uPointer.xy);',
+          '    float pWave = sin(pDist * 10.0 - uTime * 6.0) * exp(-pDist * 1.8) * 0.08 * uPointer.z;',
+          '    pos.y += centerMound + ripple + swell + pWave;',
+          '  }',
+          '',
+          '  // Subtle global hover sway',
+          '  pos.y += sin(uTime * 1.15) * 0.016;',
+          '',
+          '  // Color computation',
+          '  vec3 baseCol = uHeartMid;',
+          '  if (layer < 1.5) {',
+          '    vec3 lightDir = normalize(vec3(0.32, 0.78, 0.54));',
+          '    float ndl = max(dot(nrm, lightDir), 0.0);',
+          '    float rim = pow(1.0 - max(abs(nrm.z), 0.18), 2.3);',
+          '    float shade = clamp(0.18 + ndl * 0.68 + rim * 0.22 + tone * 0.26 - swirl * 0.12, 0.0, 1.0);',
+          '    baseCol = mix(uHeartDeep, uHeartMid, smoothstep(0.06, 0.64, shade));',
+          '    baseCol = mix(baseCol, uHeartBright, smoothstep(0.68, 1.05, shade));',
+          '    baseCol = mix(uSilverIntro, baseCol, colorBloom);',
+          '    // Heartbeat warm flash',
+          '    baseCol += uHeartBright * (beat * 0.14 * shade);',
+          '  } else if (layer < 2.5) {',
+          '    baseCol = mix(uHeartMid, uHeartBright, tone);',
+          '    baseCol = mix(uSilverIntro, baseCol, colorBloom);',
+          '  } else {',
+          '    float r = length(aPos.xz);',
+          '    float theta = atan(aPos.z, aPos.x);',
+          '    float centerW = exp(-r * r * 1.25);',
+          '    float midW = smoothstep(0.50, 1.18, r) * (1.0 - smoothstep(1.30, 2.15, r));',
+          '    float outerW = smoothstep(1.25, 2.30, r);',
+          '    float crest = max(0.0, sin(r * 7.6 - uTime * 2.65 + sin(theta * 3.0) * 0.35));',
+          '    vec3 ringCol = mix(uFloorCenter, uFloorMid, smoothstep(0.42, 1.38, r));',
+          '    ringCol = mix(ringCol, uFloorOuter, outerW);',
+          '    // Deep twilight shadow pockets in floor create crisp contrast',
+          '    float shadowMix = smoothstep(0.0, 0.44, 1.0 - tone) * (0.36 + 0.48 * outerW) * (1.0 - 0.38 * crest);',
+          '    baseCol = mix(ringCol, uFloorShadow, shadowMix);',
+          '    baseCol = mix(baseCol, uHeartBright, centerW * tone * 0.72 + (midW + crest * 0.35) * step(0.84, tone) * 0.42);',
+          '    baseCol = mix(uSilverIntro * 0.85, baseCol, smoothstep(0.25, 2.2, uTime));',
+          '  }',
+          '',
+          '  // Faceted diamond sparkle flash',
+          '  float twinkleWave = sin(uTime * (2.6 + vSpeed * 2.4) + seed * 62.8318);',
+          '  float sparkle = pow(max(0.0, twinkleWave), 10.0);',
+          '  baseCol += vec3(0.32, 0.28, 0.34) * sparkle * (layer < 2.5 ? 0.95 : 0.75);',
+          '',
+          '  vec4 viewPos = uView * vec4(pos, 1.0);',
+          '  gl_Position = uProj * viewPos;',
+          '',
+          '  float dist = max(0.5, -viewPos.z);',
+          '  float pxSize = baseSize * lifeScale * (uScalePx / dist);',
+          '',
+          '  if (uPass > 0.5) {',
+          '    // Soft bloom pass only on selected luminous particles',
+          '    float glowMask = step(0.15, glow);',
+          '    pxSize *= (2.35 + sparkle * 1.45) * glowMask;',
+          '    vAlpha = (0.075 + 0.08 * glow + 0.08 * sparkle) * lifeScale * glowMask;',
+          '  } else {',
+          '    pxSize *= (1.0 + 0.32 * sparkle);',
+          '    vAlpha = 1.0;',
+          '  }',
+          '',
+          '  vColor = baseCol;',
+          '  gl_PointSize = clamp(pxSize, 0.0, uMaxPointSize);',
+          '}'
+        ].join('\n');
+
+        const particleFS = [
+          'precision highp float;',
+          'uniform float uTime;',
+          'uniform float uPass;',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vSpeed;',
+          'varying float vAlpha;',
+          '',
+          'void main() {',
+          '  if (vAlpha <= 0.002) discard;',
+          '  vec2 uv = gl_PointCoord - 0.5;',
+          '  if (uPass < 0.5) {',
+          '    // Crisp tumbling diamond / faceted crystal petal',
+          '    float ang = vSeed * 6.283185 + uTime * (0.45 + vSpeed * 0.55) * (vSeed > 0.5 ? 1.0 : -1.0);',
+          '    float c = cos(ang);',
+          '    float s = sin(ang);',
+          '    vec2 q = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);',
+          '    q.x *= vAspect;',
+          '    float diamond = abs(q.x) + abs(q.y);',
+          '    float box = max(abs(q.x), abs(q.y));',
+          '    float shape = mix(diamond, box * 1.25, 0.32);',
+          '    if (shape > 0.44) discard;',
+          '    // Subtle internal facet highlight for sequined glitter feel',
+          '    float facet = 0.88 + 0.26 * (1.0 - smoothstep(0.0, 0.42, shape)) + 0.14 * sign(q.x + q.y * 0.5);',
+          '    gl_FragColor = vec4(vColor * facet, 1.0);',
+          '  } else {',
+          '    float r2 = dot(uv, uv) * 4.0;',
+          '    if (r2 > 1.0) discard;',
+          '    float falloff = exp(-r2 * 3.1) * (1.0 - r2);',
+          '    gl_FragColor = vec4(vColor, falloff * vAlpha);',
+          '  }',
+          '}'
+        ].join('\n');
+
+        const bgProg = createProgram(gl, bgVS, bgFS);
+        const pProg = createProgram(gl, particleVS, particleFS);
+
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        function makeBuffer(arr) {
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+          return buf;
+        }
+
+        const posBuf = makeBuffer(data.pos);
+        const normBuf = makeBuffer(data.norm);
+        const metaBuf = makeBuffer(data.meta);
+        const extraBuf = makeBuffer(data.extra);
+
+        const bgLoc = {
+          aQuad: gl.getAttribLocation(bgProg, 'aQuad'),
+          uTime: gl.getUniformLocation(bgProg, 'uTime'),
+          uAspect: gl.getUniformLocation(bgProg, 'uAspect'),
+          uNebulaTop: gl.getUniformLocation(bgProg, 'uNebulaTop'),
+          uNebulaBottom: gl.getUniformLocation(bgProg, 'uNebulaBottom')
+        };
+
+        const pLoc = {
+          aPos: gl.getAttribLocation(pProg, 'aPos'),
+          aNormal: gl.getAttribLocation(pProg, 'aNormal'),
+          aMeta: gl.getAttribLocation(pProg, 'aMeta'),
+          aExtra: gl.getAttribLocation(pProg, 'aExtra'),
+          uView: gl.getUniformLocation(pProg, 'uView'),
+          uProj: gl.getUniformLocation(pProg, 'uProj'),
+          uTime: gl.getUniformLocation(pProg, 'uTime'),
+          uScalePx: gl.getUniformLocation(pProg, 'uScalePx'),
+          uPass: gl.getUniformLocation(pProg, 'uPass'),
+          uMaxPointSize: gl.getUniformLocation(pProg, 'uMaxPointSize'),
+          uPointer: gl.getUniformLocation(pProg, 'uPointer'),
+          uHeartDeep: gl.getUniformLocation(pProg, 'uHeartDeep'),
+          uHeartMid: gl.getUniformLocation(pProg, 'uHeartMid'),
+          uHeartBright: gl.getUniformLocation(pProg, 'uHeartBright'),
+          uSilverIntro: gl.getUniformLocation(pProg, 'uSilverIntro'),
+          uFloorCenter: gl.getUniformLocation(pProg, 'uFloorCenter'),
+          uFloorMid: gl.getUniformLocation(pProg, 'uFloorMid'),
+          uFloorOuter: gl.getUniformLocation(pProg, 'uFloorOuter'),
+          uFloorShadow: gl.getUniformLocation(pProg, 'uFloorShadow')
+        };
+
+        const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+        const maxPointSize = range && range[1] ? Math.min(range[1], 64.0) : 32.0;
+
+        let width = 1;
+        let height = 1;
+        let dpr = 1;
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = Math.max(1, Math.floor(window.innerWidth * dpr));
+          height = Math.max(1, Math.floor(window.innerHeight * dpr));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          gl.viewport(0, 0, width, height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function bindAttr(buf, loc, size) {
+          if (loc < 0) return;
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        }
+
+        function tick(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+
+          if (!paused) {
+            animTime += dt;
+          }
+
+          if (!camera.dragging) {
+            camera.idleSeconds += dt;
+            if (camera.idleSeconds > 1.8) {
+              camera.targetYaw += dt * 0.095;
+            }
+          } else {
+            camera.idleSeconds = 0;
+          }
+
+          const smooth = 1.0 - Math.exp(-dt * 8.0);
+          camera.yaw += (camera.targetYaw - camera.yaw) * smooth;
+          camera.pitch += (camera.targetPitch - camera.pitch) * smooth;
+          camera.zoom += (camera.targetZoom - camera.zoom) * smooth;
+
+          pointer.targetStrength *= Math.exp(-dt * 2.4);
+          pointer.strength += (pointer.targetStrength - pointer.strength) * smooth;
+
+          const aspect = width / height;
+          const portraitAdjust = aspect < 1.0 ? Math.min(1.85, 1.08 / Math.max(0.45, aspect)) : 1.0;
+          const camDist = 5.45 * portraitAdjust / camera.zoom;
+
+          const proj = buildPerspective(42 * Math.PI / 180, aspect, 0.1, 40.0);
+          const view = buildViewMatrix(camera.yaw, camera.pitch, camDist);
+          const pal = PALETTES[paletteIndex];
+
+          gl.clearColor(0.022, 0.016, 0.036, 1.0);
+          gl.clearDepth(1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          // Pass 0: Background nebula glow
+          gl.disable(gl.DEPTH_TEST);
+          gl.depthMask(false);
+          gl.disable(gl.BLEND);
+          gl.useProgram(bgProg);
+          bindAttr(quadBuf, bgLoc.aQuad, 2);
+          gl.uniform1f(bgLoc.uTime, animTime);
+          gl.uniform1f(bgLoc.uAspect, aspect);
+          gl.uniform3fv(bgLoc.uNebulaTop, pal.nebulaTop);
+          gl.uniform3fv(bgLoc.uNebulaBottom, pal.nebulaBottom);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          // Bind particle geometry
+          gl.useProgram(pProg);
+          bindAttr(posBuf, pLoc.aPos, 3);
+          bindAttr(normBuf, pLoc.aNormal, 3);
+          bindAttr(metaBuf, pLoc.aMeta, 4);
+          bindAttr(extraBuf, pLoc.aExtra, 4);
+
+          gl.uniformMatrix4fv(pLoc.uView, false, view);
+          gl.uniformMatrix4fv(pLoc.uProj, false, proj);
+          gl.uniform1f(pLoc.uTime, animTime);
+          gl.uniform1f(pLoc.uScalePx, height * 0.0128 * (aspect < 1.0 ? 0.92 : 1.0));
+          gl.uniform1f(pLoc.uMaxPointSize, maxPointSize);
+          gl.uniform3f(pLoc.uPointer, pointer.x, pointer.z, pointer.strength);
+
+          gl.uniform3fv(pLoc.uHeartDeep, pal.heartDeep);
+          gl.uniform3fv(pLoc.uHeartMid, pal.heartMid);
+          gl.uniform3fv(pLoc.uHeartBright, pal.heartBright);
+          gl.uniform3fv(pLoc.uSilverIntro, pal.silverIntro);
+          gl.uniform3fv(pLoc.uFloorCenter, pal.floorCenter);
+          gl.uniform3fv(pLoc.uFloorMid, pal.floorMid);
+          gl.uniform3fv(pLoc.uFloorOuter, pal.floorOuter);
+          gl.uniform3fv(pLoc.uFloorShadow, pal.floorShadow);
+
+          // Pass 1: Crisp opaque faceted crystal flakes (depth-sorted cleanly)
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          gl.uniform1f(pLoc.uPass, 0.0);
+          gl.drawArrays(gl.POINTS, 0, data.count);
+
+          // Pass 2: Soft additive luminous glow sprites
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.uniform1f(pLoc.uPass, 1.0);
+          gl.drawArrays(gl.POINTS, 0, data.count);
+          gl.depthMask(true);
+
+          requestAnimationFrame(tick);
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      // -----------------------------------------------------------------------
+      // Graceful 2D Canvas fallback (if WebGL is unavailable)
+      // -----------------------------------------------------------------------
+      function runCanvas2DFallback() {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        let w = 1;
+        let h = 1;
+        let dpr = 1;
+        const subset = [];
+        // Sample every 5th particle for smooth 60fps 2D rendering
+        for (let i = 0; i < data.count; i += 5) {
+          const i3 = i * 3;
+          const i4 = i * 4;
+          subset.push({
+            x: data.pos[i3],
+            y: data.pos[i3 + 1],
+            z: data.pos[i3 + 2],
+            nx: data.norm[i3],
+            ny: data.norm[i3 + 1],
+            nz: data.norm[i3 + 2],
+            birth: data.meta[i4],
+            seed: data.meta[i4 + 1],
+            layer: data.meta[i4 + 2],
+            size: data.meta[i4 + 3],
+            tone: data.extra[i4]
+          });
+        }
+
+        function resize2D() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          w = Math.max(1, Math.floor(window.innerWidth * dpr));
+          h = Math.max(1, Math.floor(window.innerHeight * dpr));
+          canvas.width = w;
+          canvas.height = h;
+        }
+        window.addEventListener('resize', resize2D);
+        resize2D();
+
+        function mixC(a, b, t) {
+          const k = Math.max(0, Math.min(1, t));
+          return [
+            Math.round((a[0] + (b[0] - a[0]) * k) * 255),
+            Math.round((a[1] + (b[1] - a[1]) * k) * 255),
+            Math.round((a[2] + (b[2] - a[2]) * k) * 255)
+          ];
+        }
+
+        function tick2D(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+          if (!paused) animTime += dt;
+          if (!camera.dragging) {
+            camera.idleSeconds += dt;
+            if (camera.idleSeconds > 1.8) camera.targetYaw += dt * 0.095;
+          }
+          camera.yaw += (camera.targetYaw - camera.yaw) * 0.1;
+          camera.pitch += (camera.targetPitch - camera.pitch) * 0.1;
+          camera.zoom += (camera.targetZoom - camera.zoom) * 0.1;
+
+          ctx.fillStyle = '#06050a';
+          ctx.fillRect(0, 0, w, h);
+
+          const pal = PALETTES[paletteIndex];
+          const cy = Math.cos(camera.yaw);
+          const sy = Math.sin(camera.yaw);
+          const cp = Math.cos(camera.pitch);
+          const sp = Math.sin(camera.pitch);
+          const scale = Math.min(w, h) * 0.22 * camera.zoom;
+          const cx = w * 0.5;
+          const centerY = h * 0.48;
+          const bloom = Math.max(0, Math.min(1, (animTime - 0.65) / 2.2));
+
+          const projected = [];
+          for (let i = 0; i < subset.length; i++) {
+            const p = subset[i];
+            if (animTime < p.birth * 2.8 && !(p.birth < 0.12 && animTime > 0.02)) continue;
+            const px = p.x;
+            const py = p.y;
+            const pz = p.z;
+            const rx = px * cy - pz * sy;
+            const rz = px * sy + pz * cy;
+            const ry = (py + 0.16) * cp - rz * sp;
+            const depth = (py + 0.16) * sp + rz * cp + 5.2;
+            if (depth < 0.5) continue;
+            const factor = 5.2 / depth;
+            const sx = cx + rx * scale * factor;
+            const screenY = centerY - ry * scale * factor;
+            const col = p.layer < 2.5
+              ? mixC(pal.silverIntro, mixC(pal.heartDeep, pal.heartBright, p.tone), bloom)
+              : mixC(pal.floorOuter, pal.floorCenter, Math.exp(-Math.hypot(px, pz) * 0.8));
+            projected.push({ sx: sx, sy: screenY, z: depth, r: p.size * factor * dpr * 0.72, col: col });
+          }
+
+          projected.sort(function (a, b) { return b.z - a.z; });
+          for (let i = 0; i < projected.length; i++) {
+            const q = projected[i];
+            ctx.fillStyle = 'rgb(' + q.col[0] + ',' + q.col[1] + ',' + q.col[2] + ')';
+            ctx.fillRect(q.sx - q.r * 0.5, q.sy - q.r * 0.5, q.r, q.r);
+          }
+          requestAnimationFrame(tick2D);
+        }
+        requestAnimationFrame(tick2D);
+      }
+
+      // -----------------------------------------------------------------------
+      // Interaction & Controls
+      // -----------------------------------------------------------------------
+      function updatePointerFromEvent(clientX, clientY) {
+        const nx = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        const ny = (clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+        pointer.x = nx * 2.4;
+        pointer.z = ny * 2.0;
+        pointer.targetStrength = 1.0;
+      }
+
+      canvas.addEventListener('pointerdown', function (e) {
+        bumpIdle();
+        camera.dragging = true;
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        updatePointerFromEvent(e.clientX, e.clientY);
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      window.addEventListener('pointermove', function (e) {
+        bumpIdle();
+        updatePointerFromEvent(e.clientX, e.clientY);
+        if (!camera.dragging) return;
+        const dx = e.clientX - camera.lastX;
+        const dy = e.clientY - camera.lastY;
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        camera.targetYaw += dx * 0.0065;
+        camera.targetPitch = Math.max(-0.48, Math.min(0.78, camera.targetPitch + dy * 0.0055));
+      });
+
+      window.addEventListener('pointerup', function () {
+        camera.dragging = false;
+      });
+
+      window.addEventListener('pointercancel', function () {
+        camera.dragging = false;
+      });
+
+      canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        bumpIdle();
+        camera.targetZoom = Math.max(0.62, Math.min(1.85, camera.targetZoom - e.deltaY * 0.0008));
+      }, { passive: false });
+
+      function replayIntro() {
+        bumpIdle();
+        animTime = 0;
+        if (paused) {
+          paused = false;
+          btnPause.textContent = '暂停';
+        }
+      }
+
+      function cyclePalette() {
+        bumpIdle();
+        paletteIndex = (paletteIndex + 1) % PALETTES.length;
+        btnPalette.setAttribute('data-palette', String(paletteIndex));
+        paletteLabel.textContent = PALETTES[paletteIndex].name;
+      }
+
+      function togglePause() {
+        bumpIdle();
+        paused = !paused;
+        btnPause.textContent = paused ? '继续' : '暂停';
+      }
+
+      btnReplay.addEventListener('click', replayIntro);
+      btnPalette.addEventListener('click', cyclePalette);
+      btnPause.addEventListener('click', togglePause);
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyR') {
+          replayIntro();
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        } else if (e.code === 'KeyH') {
+          controlsEl.classList.toggle('hidden');
+        }
+      });
+
+      if (gl) {
+        try {
+          runWebGL();
+        } catch (err) {
+          console.error('WebGL initialization failed, falling back to 2D:', err);
+          runCanvas2DFallback();
+        }
+      } else {
+        runCanvas2DFallback();
+      }
+    })();
+  </script>
+</body>
+</html>
