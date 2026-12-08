@@ -32,6 +32,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      object-fit: contain;
       display: block;
       cursor: grab;
     }
@@ -573,6 +574,101 @@
       color: #ffffff;
     }
 
+    /* Recording resolution preset popover */
+    .record-popover {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 18;
+      width: min(360px, calc(100vw - 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(18, 13, 28, 0.92);
+      border: 1px solid rgba(255, 206, 228, 0.24);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .record-popover.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .rec-pop-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(250, 234, 244, 0.94);
+    }
+
+    .rec-pop-sub {
+      font-size: 11px;
+      color: rgba(255, 198, 224, 0.72);
+    }
+
+    .rec-preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rec-preset-item {
+      appearance: none;
+      border: 1px solid rgba(255, 210, 232, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 11px;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: rgba(246, 232, 242, 0.88);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+      text-align: left;
+    }
+
+    .rec-preset-item:hover {
+      background: rgba(255, 178, 212, 0.14);
+    }
+
+    .rec-preset-item.selected {
+      background: rgba(235, 98, 158, 0.22);
+      border-color: rgba(255, 178, 214, 0.56);
+      color: #ffffff;
+    }
+
+    .rec-preset-name {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .rec-preset-spec {
+      font-size: 11px;
+      color: rgba(255, 212, 232, 0.76);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rec-pop-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
     #file-input {
       display: none;
     }
@@ -614,7 +710,7 @@
 
   <div class="rec-status" id="rec-status" aria-live="polite">
     <div class="rec-row">
-      <span class="rec-left"><span class="rec-dot"></span>正在录制全过程</span>
+      <span class="rec-left"><span class="rec-dot"></span><span id="rec-label-text">正在录制 4K</span></span>
       <span id="rec-timer">00.0s / 10.2s</span>
     </div>
     <div class="rec-bar-track">
@@ -643,6 +739,39 @@
     <div class="text-pop-actions">
       <button class="ctrl-btn" id="btn-clear-text" type="button">清空</button>
       <button class="ctrl-btn primary" id="btn-close-text" type="button">完成</button>
+    </div>
+  </div>
+
+  <div class="record-popover" id="record-popover" role="dialog" aria-label="选择导出视频分辨率">
+    <div class="rec-pop-title">
+      <span>导出清晰度与画幅</span>
+      <span class="rec-pop-sub">高码率纯净画布直录</span>
+    </div>
+    <div class="rec-preset-list" id="rec-preset-list">
+      <button class="rec-preset-item selected" type="button" data-preset="4k-land">
+        <span class="rec-preset-name">4K 横屏超清</span>
+        <span class="rec-preset-spec">3840×2160 · 30fps · 45Mbps</span>
+      </button>
+      <button class="rec-preset-item" type="button" data-preset="4k-port">
+        <span class="rec-preset-name">4K 竖屏超清</span>
+        <span class="rec-preset-spec">2160×3840 · 30fps · 45Mbps</span>
+      </button>
+      <button class="rec-preset-item" type="button" data-preset="2k-land">
+        <span class="rec-preset-name">2K 高帧丝滑</span>
+        <span class="rec-preset-spec">2560×1440 · 60fps · 32Mbps</span>
+      </button>
+      <button class="rec-preset-item" type="button" data-preset="1080-port">
+        <span class="rec-preset-name">1080P 竖屏</span>
+        <span class="rec-preset-spec">1080×1920 · 60fps · 24Mbps</span>
+      </button>
+      <button class="rec-preset-item" type="button" data-preset="window">
+        <span class="rec-preset-name">当前窗口比例</span>
+        <span class="rec-preset-spec">实时分辨率 · 60fps · 24Mbps</span>
+      </button>
+    </div>
+    <div class="rec-pop-actions">
+      <button class="ctrl-btn" id="btn-cancel-record-pop" type="button">取消</button>
+      <button class="ctrl-btn primary" id="btn-start-record" type="button">开始录制</button>
     </div>
   </div>
 
@@ -691,8 +820,13 @@
       const controlsEl = document.getElementById('controls');
       const hintEl = document.getElementById('hint-pill');
       const recStatusEl = document.getElementById('rec-status');
+      const recLabelText = document.getElementById('rec-label-text');
       const recTimerEl = document.getElementById('rec-timer');
       const recBarFillEl = document.getElementById('rec-bar-fill');
+      const recordPopover = document.getElementById('record-popover');
+      const recPresetButtons = document.querySelectorAll('.rec-preset-item');
+      const btnCancelRecordPop = document.getElementById('btn-cancel-record-pop');
+      const btnStartRecord = document.getElementById('btn-start-record');
       const toastEl = document.getElementById('toast');
       const dropOverlay = document.getElementById('drop-overlay');
       const fileInput = document.getElementById('file-input');
@@ -801,11 +935,24 @@
         targetStrength: 0
       };
 
-      // Video recording state
+      // Video recording presets & state
+      const RECORD_PRESETS = {
+        '4k-land': { label: '4K 横屏', width: 3840, height: 2160, fps: 30, bitrate: 45000000 },
+        '4k-port': { label: '4K 竖屏', width: 2160, height: 3840, fps: 30, bitrate: 45000000 },
+        '2k-land': { label: '2K 60帧', width: 2560, height: 1440, fps: 60, bitrate: 32000000 },
+        '1080-port': { label: '1080P 竖屏', width: 1080, height: 1920, fps: 60, bitrate: 24000000 },
+        'window': { label: '当前窗口', width: 0, height: 0, fps: 60, bitrate: 24000000 }
+      };
+
       const rec = {
         active: false,
+        presetKey: '4k-land',
         duration: 10.2,
         elapsed: 0,
+        width: 3840,
+        height: 2160,
+        overrideWidth: 0,
+        overrideHeight: 0,
         recorder: null,
         stream: null,
         chunks: [],
@@ -814,6 +961,7 @@
         objectUrl: null,
         filename: 'heartwave.webm'
       };
+      let applyResizeHook = null;
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -1197,7 +1345,9 @@
         drawCropped(sctx, cols, rows);
         const imgData = sctx.getImageData(0, 0, cols, rows).data;
 
-        const texSize = Math.max(srcW, srcH) > 1024 ? 2048 : 1024;
+        const maxTex = (gl && gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 2048;
+        const maxSide = Math.max(srcW, srcH);
+        const texSize = maxSide > 2048 && maxTex >= 4096 ? 4096 : (maxSide > 1024 ? 2048 : 1024);
         const hdCanvas = document.createElement('canvas');
         hdCanvas.width = texSize;
         hdCanvas.height = texSize;
@@ -2234,7 +2384,8 @@
         };
 
         const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
-        const maxPointSize = range && range[1] ? Math.min(range[1], 64.0) : 32.0;
+        const maxPointSize = range && range[1] ? Math.min(range[1], 128.0) : 64.0;
+        const maxViewportDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [8192, 8192];
 
         let width = 1;
         let height = 1;
@@ -2242,14 +2393,20 @@
 
         function resize() {
           dpr = Math.min(window.devicePixelRatio || 1, 2);
-          width = Math.max(1, Math.floor(window.innerWidth * dpr));
-          height = Math.max(1, Math.floor(window.innerHeight * dpr));
+          if (rec.overrideWidth > 0 && rec.overrideHeight > 0) {
+            width = Math.min(maxViewportDims[0], rec.overrideWidth);
+            height = Math.min(maxViewportDims[1], rec.overrideHeight);
+          } else {
+            width = Math.max(1, Math.floor(window.innerWidth * dpr));
+            height = Math.max(1, Math.floor(window.innerHeight * dpr));
+          }
           if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width;
             canvas.height = height;
           }
           gl.viewport(0, 0, width, height);
         }
+        applyResizeHook = resize;
         window.addEventListener('resize', resize);
         resize();
 
@@ -2510,10 +2667,11 @@
       function pickRecorderMime() {
         if (typeof window.MediaRecorder === 'undefined') return null;
         const candidates = [
-          { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-          { mime: 'video/mp4;codecs=h264', ext: 'mp4' },
+          { mime: 'video/mp4;codecs=avc1.640034', ext: 'mp4' }, // H.264 High@5.2 (4K60)
+          { mime: 'video/mp4;codecs=avc1.640033', ext: 'mp4' }, // H.264 High@5.1 (4K30)
+          { mime: 'video/mp4;codecs=avc1.64002a', ext: 'mp4' }, // H.264 High@4.2
+          { mime: 'video/webm;codecs=vp9', ext: 'webm' },       // VP9 (full 4K support)
           { mime: 'video/mp4', ext: 'mp4' },
-          { mime: 'video/webm;codecs=vp9', ext: 'webm' },
           { mime: 'video/webm;codecs=vp8', ext: 'webm' },
           { mime: 'video/webm', ext: 'webm' }
         ];
@@ -2540,6 +2698,15 @@
         }, 200);
       }
 
+      function toggleRecordPopover(forceState) {
+        bumpIdle();
+        const show = typeof forceState === 'boolean' ? forceState : !recordPopover.classList.contains('visible');
+        recordPopover.classList.toggle('visible', show);
+        if (show) {
+          toggleTextPopover(false);
+        }
+      }
+
       function startRecording() {
         if (typeof canvas.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
           showToast('当前浏览器不支持视频录制导出，建议使用桌面 Chrome / Edge / Safari');
@@ -2551,17 +2718,26 @@
           return;
         }
 
-        // Close modal if open
+        const preset = RECORD_PRESETS[rec.presetKey] || RECORD_PRESETS['4k-land'];
+        toggleRecordPopover(false);
+        toggleTextPopover(false);
         exportModal.classList.remove('visible');
         exportVideo.pause();
+
+        // Temporarily switch WebGL canvas to target export resolution (e.g. 3840x2160)
+        rec.overrideWidth = preset.width;
+        rec.overrideHeight = preset.height;
+        if (applyResizeHook) applyResizeHook();
+        rec.width = canvas.width;
+        rec.height = canvas.height;
 
         // Reset choreography so the video captures the full Photo -> HeartWave transformation
         resetToPhoto(true);
         seq.holdTimer = 1.5;
 
         try {
-          const stream = canvas.captureStream(60);
-          const opts = { videoBitsPerSecond: 10000000 };
+          const stream = canvas.captureStream(preset.fps);
+          const opts = { videoBitsPerSecond: preset.bitrate };
           if (chosen.mime) opts.mimeType = chosen.mime;
 
           let recorder;
@@ -2586,6 +2762,11 @@
           };
 
           recorder.onstop = function () {
+            // Restore responsive window canvas resolution
+            rec.overrideWidth = 0;
+            rec.overrideHeight = 0;
+            if (applyResizeHook) applyResizeHook();
+
             if (rec.stream) {
               const tracks = rec.stream.getTracks();
               for (let i = 0; i < tracks.length; i++) tracks[i].stop();
@@ -2605,13 +2786,19 @@
 
             const now = new Date();
             const pad = function (n) { return String(n).padStart(2, '0'); };
-            rec.filename = 'heartwave-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+            rec.filename = 'heartwave-' + rec.width + 'x' + rec.height + '-'
+              + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
               + '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.' + rec.ext;
 
             const sizeMB = (blob.size / (1024 * 1024));
             const sizeLabel = sizeMB >= 1 ? sizeMB.toFixed(2) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB';
-            exportMeta.textContent = rec.ext.toUpperCase() + ' · ' + sizeLabel;
+            exportMeta.textContent = rec.width + '×' + rec.height + ' · ' + rec.ext.toUpperCase() + ' · ' + sizeLabel;
 
+            exportVideo.onloadedmetadata = function () {
+              if (exportVideo.videoWidth > 0 && exportVideo.videoHeight > 0) {
+                exportMeta.textContent = exportVideo.videoWidth + '×' + exportVideo.videoHeight + ' · ' + rec.ext.toUpperCase() + ' · ' + sizeLabel;
+              }
+            };
             exportVideo.src = rec.objectUrl;
             exportModal.classList.add('visible');
             triggerDownload(rec.objectUrl, rec.filename);
@@ -2621,10 +2808,14 @@
           btnRecord.classList.add('recording');
           btnRecord.classList.remove('primary');
           recordLabel.textContent = '停止并导出';
+          recLabelText.textContent = '正在录制 ' + rec.width + '×' + rec.height;
           recStatusEl.classList.add('visible');
           controlsEl.classList.remove('idle');
         } catch (err) {
           rec.active = false;
+          rec.overrideWidth = 0;
+          rec.overrideHeight = 0;
+          if (applyResizeHook) applyResizeHook();
           showToast('视频录制启动失败：' + (err && err.message ? err.message : '未知错误'));
         }
       }
@@ -2641,7 +2832,15 @@
         if (rec.recorder && rec.recorder.state !== 'inactive') {
           try {
             rec.recorder.stop();
-          } catch (_) {}
+          } catch (_) {
+            rec.overrideWidth = 0;
+            rec.overrideHeight = 0;
+            if (applyResizeHook) applyResizeHook();
+          }
+        } else {
+          rec.overrideWidth = 0;
+          rec.overrideHeight = 0;
+          if (applyResizeHook) applyResizeHook();
         }
       }
 
@@ -2737,6 +2936,7 @@
         textPopover.classList.toggle('visible', show);
         btnText.classList.toggle('active', show);
         if (show) {
+          recordPopover.classList.remove('visible');
           setTimeout(function () {
             customTextInput.focus();
           }, 40);
@@ -2787,8 +2987,27 @@
         if (rec.active) {
           stopRecording();
         } else {
-          startRecording();
+          toggleRecordPopover();
         }
+      });
+
+      for (let i = 0; i < recPresetButtons.length; i++) {
+        recPresetButtons[i].addEventListener('click', function () {
+          const key = this.getAttribute('data-preset');
+          if (!key || !RECORD_PRESETS[key]) return;
+          rec.presetKey = key;
+          for (let j = 0; j < recPresetButtons.length; j++) {
+            recPresetButtons[j].classList.toggle('selected', recPresetButtons[j] === this);
+          }
+        });
+      }
+
+      btnCancelRecordPop.addEventListener('click', function () {
+        toggleRecordPopover(false);
+      });
+
+      btnStartRecord.addEventListener('click', function () {
+        startRecording();
       });
 
       btnShatter.addEventListener('click', toggleShatter);
