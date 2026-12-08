@@ -462,6 +462,117 @@
       color: #ffffff;
     }
 
+    /* Custom particle text popover */
+    .text-popover {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 18;
+      width: min(370px, calc(100vw - 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(18, 13, 28, 0.90);
+      border: 1px solid rgba(255, 206, 228, 0.24);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .text-popover.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .text-pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(250, 234, 244, 0.92);
+      font-weight: 500;
+    }
+
+    .text-count {
+      font-size: 11px;
+      color: rgba(255, 198, 224, 0.78);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #custom-text-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 206, 228, 0.24);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff6fb;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #custom-text-input:focus {
+      border-color: rgba(255, 168, 208, 0.72);
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    .text-presets {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 1px solid rgba(255, 210, 232, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(246, 232, 242, 0.86);
+      font-family: inherit;
+      font-size: 11px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .preset-chip:hover {
+      background: rgba(255, 178, 212, 0.22);
+      color: #ffffff;
+    }
+
+    .text-pop-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .ctrl-btn.active {
+      background: rgba(255, 178, 212, 0.24);
+      border: 1px solid rgba(255, 204, 226, 0.36);
+      color: #ffffff;
+    }
+
     #file-input {
       display: none;
     }
@@ -516,8 +627,28 @@
 
   <input id="file-input" type="file" accept="image/*" />
 
+  <div class="text-popover" id="text-popover" role="dialog" aria-label="定制心中文案">
+    <div class="text-pop-head">
+      <span>心形粒子文案（实时居中呈现）</span>
+      <span class="text-count" id="text-count">5 / 7</span>
+    </div>
+    <div class="text-input-row">
+      <input id="custom-text-input" type="text" maxlength="7" value="永远在一起" placeholder="输入心中文案（最多7字）" autocomplete="off" />
+    </div>
+    <div class="text-presets">
+      <button class="preset-chip" type="button" data-preset="永远在一起">永远在一起</button>
+      <button class="preset-chip" type="button" data-preset="遇见你真好">遇见你真好</button>
+      <button class="preset-chip" type="button" data-preset="岁岁年年陪伴你">岁岁年年陪伴你</button>
+    </div>
+    <div class="text-pop-actions">
+      <button class="ctrl-btn" id="btn-clear-text" type="button">清空</button>
+      <button class="ctrl-btn primary" id="btn-close-text" type="button">完成</button>
+    </div>
+  </div>
+
   <div class="controls" id="controls" role="toolbar" aria-label="HeartWave 控制台">
     <button class="ctrl-btn" id="btn-upload" type="button" title="上传本地照片">上传照片</button>
+    <button class="ctrl-btn" id="btn-text" type="button" title="定制爱心中间粒子文案（最多7字）">定制文案</button>
     <button class="ctrl-btn primary" id="btn-record" type="button" title="录制照片变成 HeartWave 全过程并导出视频">
       <span class="btn-rec-dot" aria-hidden="true"></span>
       <span id="record-label">录制视频</span>
@@ -567,6 +698,13 @@
       const fileInput = document.getElementById('file-input');
 
       const btnUpload = document.getElementById('btn-upload');
+      const btnText = document.getElementById('btn-text');
+      const textPopover = document.getElementById('text-popover');
+      const customTextInput = document.getElementById('custom-text-input');
+      const textCountEl = document.getElementById('text-count');
+      const btnClearText = document.getElementById('btn-clear-text');
+      const btnCloseText = document.getElementById('btn-close-text');
+      const presetChips = document.querySelectorAll('.preset-chip');
       const btnRecord = document.getElementById('btn-record');
       const recordLabel = document.getElementById('record-label');
       const btnShatter = document.getElementById('btn-shatter');
@@ -1378,6 +1516,114 @@
       const defaultArt = createDefaultArtwork();
       let currentData = buildParticleDataFromImage(defaultArt);
       let uploadImageHook = null;
+      let updateTextHook = null;
+
+      function clampTextSeven(str) {
+        return Array.from((str || '').replace(/[\r\n]/g, '')).slice(0, 7).join('');
+      }
+
+      function buildTextParticleData(rawText) {
+        const clean = clampTextSeven(rawText).trim();
+        const chars = Array.from(clean);
+        if (chars.length === 0) {
+          return {
+            count: 0,
+            aTextPos: new Float32Array(0),
+            aTextMeta: new Float32Array(0)
+          };
+        }
+
+        const cw = 760;
+        const ch = 220;
+        const off = document.createElement('canvas');
+        off.width = cw;
+        off.height = ch;
+        const c = off.getContext('2d');
+
+        const sizeTable = [112, 112, 106, 94, 82, 72, 62, 54];
+        const fontSize = sizeTable[Math.min(chars.length, 7)] || 54;
+        c.clearRect(0, 0, cw, ch);
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = '700 ' + fontSize + 'px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif';
+        c.fillText(clean, cw * 0.5, ch * 0.5);
+
+        const pixels = c.getImageData(0, 0, cw, ch).data;
+        const rawPts = [];
+        let minX = cw;
+        let maxX = 0;
+        let minY = ch;
+        let maxY = 0;
+
+        for (let y = 0; y < ch; y += 2) {
+          for (let x = 0; x < cw; x += 2) {
+            const a = pixels[(y * cw + x) * 4 + 3];
+            if (a > 90) {
+              rawPts.push(x, y, a / 255.0);
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        const totalSamples = rawPts.length / 3;
+        if (totalSamples === 0) {
+          return {
+            count: 0,
+            aTextPos: new Float32Array(0),
+            aTextMeta: new Float32Array(0)
+          };
+        }
+
+        const MAX_TEXT_PARTICLES = 4600;
+        const step = totalSamples > MAX_TEXT_PARTICLES ? totalSamples / MAX_TEXT_PARTICLES : 1;
+        const outCount = Math.min(totalSamples, MAX_TEXT_PARTICLES);
+
+        const spanX = Math.max(24, maxX - minX);
+        const spanY = Math.max(24, maxY - minY);
+        const midX = (minX + maxX) * 0.5;
+        const midY = (minY + maxY) * 0.5;
+        const worldScale = Math.min(1.56 / spanX, 0.42 / spanY);
+
+        const aTextPos = new Float32Array(outCount * 3);
+        const aTextMeta = new Float32Array(outCount * 4);
+        const rng = createRng(772026 + chars.length * 97);
+
+        for (let i = 0; i < outCount; i++) {
+          const srcIdx = Math.min(totalSamples - 1, Math.floor(i * step)) * 3;
+          const sx = rawPts[srcIdx];
+          const sy = rawPts[srcIdx + 1];
+          const alpha = rawPts[srcIdx + 2];
+
+          const tx = (sx - midX) * worldScale + (rng() - 0.5) * 0.008;
+          const ty = 0.56 - (sy - midY) * worldScale + (rng() - 0.5) * 0.008;
+          // Follow gentle front curve of heart shell so text floats cleanly proud of front surface
+          const arch = Math.max(0.0, 1.0 - Math.pow(tx / 0.88, 2.0));
+          const tz = 0.80 + arch * 0.14 + (rng() - 0.5) * 0.015;
+
+          const i3 = i * 3;
+          const i4 = i * 4;
+          aTextPos[i3] = tx;
+          aTextPos[i3 + 1] = ty;
+          aTextPos[i3 + 2] = tz;
+
+          aTextMeta[i4] = rng();
+          aTextMeta[i4 + 1] = (0.72 + alpha * 0.48) * (rng() > 0.86 ? 1.45 : 1.0);
+          aTextMeta[i4 + 2] = rng() < 0.36 ? 0.65 + rng() * 0.35 : 0.0;
+          aTextMeta[i4 + 3] = rng() < 0.5 ? -1.0 : 1.0;
+        }
+
+        return {
+          count: outCount,
+          aTextPos: aTextPos,
+          aTextMeta: aTextMeta
+        };
+      }
+
+      let currentTextData = buildTextParticleData(customTextInput.value);
 
       function runWebGL() {
         const bgVS = [
@@ -1712,9 +1958,121 @@
           '}'
         ].join('\n');
 
+        const textVS = [
+          'precision highp float;',
+          'attribute vec3 aTextPos;',
+          'attribute vec4 aTextMeta;',
+          '',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform float uScalePx;',
+          'uniform float uTextPass;',
+          'uniform float uMaxPointSize;',
+          'uniform vec3 uHeartDeep;',
+          'uniform vec3 uHeartBright;',
+          '',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAlpha;',
+          '',
+          'float heartbeat(float t, float m) {',
+          '  float phase = mod(t * 0.92, 1.0);',
+          '  float b1 = exp(-pow((phase - 0.14) / 0.075, 2.0));',
+          '  float b2 = 0.62 * exp(-pow((phase - 0.30) / 0.085, 2.0));',
+          '  return (b1 + b2) * smoothstep(0.65, 1.0, m);',
+          '}',
+          '',
+          'void main() {',
+          '  float seed = aTextMeta.x;',
+          '  float baseSize = aTextMeta.y;',
+          '  float glow = aTextMeta.z;',
+          '  float swirlSign = aTextMeta.w;',
+          '  vSeed = seed;',
+          '',
+          '  float textP = smoothstep(0.64, 0.96, uMorph);',
+          '  float ease = 1.0 - pow(1.0 - textP, 3.0);',
+          '  float settle = 1.0 - ease;',
+          '',
+          '  vec3 center = vec3(0.0, 0.54, 0.0);',
+          '  vec3 rel = aTextPos - center;',
+          '  float beat = heartbeat(uTime, uMorph);',
+          '  vec3 pos = center + rel * (1.0 + beat * 0.042);',
+          '',
+          '  // Gentle stardust gather swirl as heart settles',
+          '  float ang = settle * (1.4 + seed * 1.1) * swirlSign;',
+          '  float ca = cos(ang);',
+          '  float sa = sin(ang);',
+          '  vec2 rxz = vec2(pos.x * ca - pos.z * sa, pos.x * sa + pos.z * ca);',
+          '  pos.x = mix(pos.x, rxz.x, settle * 0.75);',
+          '  pos.z = mix(pos.z, rxz.y + settle * (seed - 0.5) * 0.35, settle);',
+          '  pos.y += sin(uTime * 1.15) * 0.016 + settle * (seed - 0.5) * 0.18;',
+          '',
+          '  vec4 viewPos = uView * vec4(pos, 1.0);',
+          '  gl_Position = uProj * viewPos;',
+          '',
+          '  float dist = max(0.5, -viewPos.z);',
+          '  float twinkle = pow(max(0.0, sin(uTime * (2.4 + seed * 2.6) + seed * 62.8318)), 10.0);',
+          '  float pxSize = baseSize * ease * (uScalePx / dist);',
+          '',
+          '  if (uTextPass < 0.5) {',
+          '    // Subpass 0: Soft dark-plum velvet cushion behind text for crisp legibility over bright photos',
+          '    pxSize *= 3.8;',
+          '    vColor = uHeartDeep * 0.48;',
+          '    vAlpha = 0.24 * ease;',
+          '  } else if (uTextPass < 1.5) {',
+          '    // Subpass 1: Crisp pearl-white & warm champagne crystal strokes',
+          '    pxSize *= (1.12 + 0.28 * twinkle);',
+          '    vColor = mix(uHeartBright, vec3(1.0, 0.96, 0.98), 0.65) + vec3(0.22, 0.18, 0.24) * twinkle;',
+          '    vAlpha = 0.94 * ease;',
+          '  } else {',
+          '    // Subpass 2: Soft starlight bloom on selected text sparks',
+          '    float glowMask = step(0.15, glow);',
+          '    pxSize *= (2.5 + twinkle * 1.4) * glowMask;',
+          '    vColor = mix(uHeartBright, vec3(1.0, 0.95, 0.98), 0.55);',
+          '    vAlpha = (0.09 + 0.09 * glow + 0.08 * twinkle) * ease * glowMask;',
+          '  }',
+          '',
+          '  gl_PointSize = clamp(pxSize, 0.0, uMaxPointSize);',
+          '}'
+        ].join('\n');
+
+        const textFS = [
+          'precision highp float;',
+          'uniform float uTime;',
+          'uniform float uTextPass;',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAlpha;',
+          '',
+          'void main() {',
+          '  if (vAlpha <= 0.004) discard;',
+          '  vec2 uv = gl_PointCoord - 0.5;',
+          '  if (uTextPass < 0.5 || uTextPass > 1.5) {',
+          '    float r2 = dot(uv, uv) * 4.0;',
+          '    if (r2 > 1.0) discard;',
+          '    float falloff = exp(-r2 * 2.8) * (1.0 - r2);',
+          '    gl_FragColor = vec4(vColor, falloff * vAlpha);',
+          '  } else {',
+          '    float ang = vSeed * 6.283185 + uTime * 0.55 * (vSeed > 0.5 ? 1.0 : -1.0);',
+          '    float c = cos(ang);',
+          '    float s = sin(ang);',
+          '    vec2 q = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);',
+          '    float diamond = abs(q.x) + abs(q.y);',
+          '    float box = max(abs(q.x), abs(q.y));',
+          '    float shape = mix(diamond, box * 1.25, 0.25);',
+          '    if (shape > 0.45) discard;',
+          '    float facet = 0.92 + 0.20 * (1.0 - smoothstep(0.0, 0.42, shape));',
+          '    gl_FragColor = vec4(vColor * facet, vAlpha);',
+          '  }',
+          '}'
+        ].join('\n');
+
         const bgProg = createProgram(gl, bgVS, bgFS);
         const photoProg = createProgram(gl, photoVS, photoFS);
         const pProg = createProgram(gl, particleVS, particleFS);
+        const textProg = createProgram(gl, textVS, textFS);
 
         const quadBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -1736,6 +2094,25 @@
           aTargetNrm: gl.createBuffer(),
           aMeta: gl.createBuffer(),
           aExtra: gl.createBuffer()
+        };
+
+        const textBuffers = {
+          aTextPos: gl.createBuffer(),
+          aTextMeta: gl.createBuffer()
+        };
+
+        function uploadTextToGPU(textDataObj) {
+          currentTextData = textDataObj;
+          gl.bindBuffer(gl.ARRAY_BUFFER, textBuffers.aTextPos);
+          gl.bufferData(gl.ARRAY_BUFFER, textDataObj.aTextPos, gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ARRAY_BUFFER, textBuffers.aTextMeta);
+          gl.bufferData(gl.ARRAY_BUFFER, textDataObj.aTextMeta, gl.STATIC_DRAW);
+        }
+        uploadTextToGPU(currentTextData);
+
+        updateTextHook = function (rawText) {
+          const nextText = buildTextParticleData(rawText);
+          uploadTextToGPU(nextText);
         };
 
         function uploadDataToGPU(dataObj) {
@@ -1840,6 +2217,20 @@
           uFloorMid: gl.getUniformLocation(pProg, 'uFloorMid'),
           uFloorOuter: gl.getUniformLocation(pProg, 'uFloorOuter'),
           uFloorShadow: gl.getUniformLocation(pProg, 'uFloorShadow')
+        };
+
+        const textLoc = {
+          aTextPos: gl.getAttribLocation(textProg, 'aTextPos'),
+          aTextMeta: gl.getAttribLocation(textProg, 'aTextMeta'),
+          uView: gl.getUniformLocation(textProg, 'uView'),
+          uProj: gl.getUniformLocation(textProg, 'uProj'),
+          uTime: gl.getUniformLocation(textProg, 'uTime'),
+          uMorph: gl.getUniformLocation(textProg, 'uMorph'),
+          uScalePx: gl.getUniformLocation(textProg, 'uScalePx'),
+          uTextPass: gl.getUniformLocation(textProg, 'uTextPass'),
+          uMaxPointSize: gl.getUniformLocation(textProg, 'uMaxPointSize'),
+          uHeartDeep: gl.getUniformLocation(textProg, 'uHeartDeep'),
+          uHeartBright: gl.getUniformLocation(textProg, 'uHeartBright')
         };
 
         const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
@@ -2014,6 +2405,37 @@
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
           gl.uniform1f(pLoc.uPass, 1.0);
           gl.drawArrays(gl.POINTS, 0, currentData.count);
+
+          // Pass 3: Custom 3D Particle Text centered inside the heart
+          if (currentTextData.count > 0 && seq.morph > 0.64) {
+            gl.useProgram(textProg);
+            bindAttr(textBuffers.aTextPos, textLoc.aTextPos, 3);
+            bindAttr(textBuffers.aTextMeta, textLoc.aTextMeta, 4);
+
+            gl.uniformMatrix4fv(textLoc.uView, false, view);
+            gl.uniformMatrix4fv(textLoc.uProj, false, proj);
+            gl.uniform1f(textLoc.uTime, animTime);
+            gl.uniform1f(textLoc.uMorph, seq.morph);
+            gl.uniform1f(textLoc.uScalePx, height * 0.0128 * (aspect < 1.0 ? 0.92 : 1.0));
+            gl.uniform1f(textLoc.uMaxPointSize, maxPointSize);
+            gl.uniform3fv(textLoc.uHeartDeep, mode.heartDeep);
+            gl.uniform3fv(textLoc.uHeartBright, mode.heartBright);
+
+            // 3a: Soft dark-plum velvet contrast cushion behind letters
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.uniform1f(textLoc.uTextPass, 0.0);
+            gl.drawArrays(gl.POINTS, 0, currentTextData.count);
+
+            // 3b: Crisp luminous crystal strokes
+            gl.uniform1f(textLoc.uTextPass, 1.0);
+            gl.drawArrays(gl.POINTS, 0, currentTextData.count);
+
+            // 3c: Soft additive starlight glow
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+            gl.uniform1f(textLoc.uTextPass, 2.0);
+            gl.drawArrays(gl.POINTS, 0, currentTextData.count);
+          }
+
           gl.depthMask(true);
 
           requestAnimationFrame(tick);
@@ -2295,6 +2717,65 @@
         fileInput.click();
       });
 
+      // Custom 7-character heart particle text controls
+      let isComposingText = false;
+      function applyCustomText(raw, syncInputValue) {
+        const clamped = clampTextSeven(raw);
+        if (syncInputValue && customTextInput.value !== clamped) {
+          customTextInput.value = clamped;
+        }
+        const len = Array.from(clamped.trim()).length;
+        textCountEl.textContent = len + ' / 7';
+        if (updateTextHook) {
+          updateTextHook(clamped);
+        }
+      }
+
+      function toggleTextPopover(forceState) {
+        bumpIdle();
+        const show = typeof forceState === 'boolean' ? forceState : !textPopover.classList.contains('visible');
+        textPopover.classList.toggle('visible', show);
+        btnText.classList.toggle('active', show);
+        if (show) {
+          setTimeout(function () {
+            customTextInput.focus();
+          }, 40);
+        }
+      }
+
+      btnText.addEventListener('click', function () {
+        toggleTextPopover();
+      });
+
+      customTextInput.addEventListener('compositionstart', function () {
+        isComposingText = true;
+      });
+      customTextInput.addEventListener('compositionend', function () {
+        isComposingText = false;
+        applyCustomText(customTextInput.value, true);
+      });
+      customTextInput.addEventListener('input', function () {
+        if (!isComposingText) {
+          applyCustomText(customTextInput.value, true);
+        }
+      });
+
+      for (let i = 0; i < presetChips.length; i++) {
+        presetChips[i].addEventListener('click', function () {
+          const val = this.getAttribute('data-preset') || '';
+          applyCustomText(val, true);
+        });
+      }
+
+      btnClearText.addEventListener('click', function () {
+        applyCustomText('', true);
+        customTextInput.focus();
+      });
+
+      btnCloseText.addEventListener('click', function () {
+        toggleTextPopover(false);
+      });
+
       fileInput.addEventListener('change', function (e) {
         if (e.target.files && e.target.files[0]) {
           loadUserImageFile(e.target.files[0]);
@@ -2413,6 +2894,12 @@
       }, { passive: false });
 
       window.addEventListener('keydown', function (e) {
+        if (document.activeElement === customTextInput) {
+          if (e.code === 'Escape' || e.code === 'Enter') {
+            toggleTextPopover(false);
+          }
+          return;
+        }
         if (e.code === 'KeyR') {
           resetToPhoto(true);
         } else if (e.code === 'Space') {
