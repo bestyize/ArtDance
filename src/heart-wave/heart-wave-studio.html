@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HeartWave Studio · 照片粒子星海视频工坊</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050308;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    /* Subtle top-left brand badge */
+    .brand-badge {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 9;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(16, 12, 24, 0.48);
+      border: 1px solid rgba(255, 214, 232, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(250, 238, 246, 0.90);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff0f7, #ec6ea7);
+      box-shadow: 0 0 10px rgba(244, 130, 186, 0.85);
+    }
+
+    /* Top-center hint & live recording status */
+    .hint-pill {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      padding: 7px 15px;
+      border-radius: 999px;
+      background: rgba(16, 12, 24, 0.56);
+      border: 1px solid rgba(255, 220, 236, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(247, 236, 244, 0.86);
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      transition: opacity 0.55s ease, transform 0.55s ease;
+      white-space: nowrap;
+    }
+
+    .hint-pill.fade-out {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px);
+    }
+
+    .rec-status {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 240px;
+      padding: 9px 16px;
+      border-radius: 16px;
+      background: rgba(22, 11, 20, 0.82);
+      border: 1px solid rgba(255, 116, 146, 0.42);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .rec-status.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .rec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 12px;
+      color: #ffeaf0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rec-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff4d6d;
+      box-shadow: 0 0 10px #ff4d6d;
+      animation: recPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    .rec-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .rec-bar-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff5d84, #ff9ec4);
+      transition: width 0.08s linear;
+    }
+
+    /* Toast feedback */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 30;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(24, 15, 32, 0.88);
+      border: 1px solid rgba(255, 198, 224, 0.24);
+      color: #fff2f8;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Drag & drop overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 16px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 24px;
+      border: 2px dashed rgba(255, 174, 212, 0.68);
+      background: rgba(14, 9, 22, 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffe8f3;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .drop-overlay.visible {
+      opacity: 1;
+    }
+
+    /* Centered bottom studio control dock */
+    .controls {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-radius: 999px;
+      background: rgba(16, 12, 24, 0.64);
+      border: 1px solid rgba(255, 214, 232, 0.16);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      transition: opacity 0.45s ease, transform 0.35s ease;
+    }
+
+    .controls::-webkit-scrollbar {
+      display: none;
+    }
+
+    .controls.idle {
+      opacity: 0.44;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(12px);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      outline: 0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(248, 238, 245, 0.92);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 178, 212, 0.20);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(235, 98, 158, 0.42), rgba(164, 114, 232, 0.36));
+      border: 1px solid rgba(255, 186, 218, 0.34);
+      color: #fff4fa;
+    }
+
+    .ctrl-btn.primary:hover {
+      background: linear-gradient(135deg, rgba(242, 108, 168, 0.56), rgba(176, 126, 242, 0.48));
+    }
+
+    .ctrl-btn.recording {
+      background: rgba(255, 72, 108, 0.34);
+      border: 1px solid rgba(255, 130, 156, 0.62);
+      color: #fff0f4;
+      box-shadow: 0 0 16px rgba(255, 72, 108, 0.35);
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 218, 236, 0.16);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn.more-link {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 218, 236, 0.16);
+      color: #ffdce9;
+    }
+
+    .ctrl-btn.more-link:hover {
+      background: rgba(255, 178, 212, 0.24);
+      color: #ffffff;
+    }
+
+    .ctrl-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fff2f8, #e877a6 55%, #888ee6);
+      box-shadow: 0 0 8px rgba(244, 150, 194, 0.65);
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn[data-mode="1"] .ctrl-swatch {
+      background: linear-gradient(135deg, #fff6e5, #ff82a9 45%, #5ad2ff);
+      box-shadow: 0 0 8px rgba(130, 210, 255, 0.7);
+    }
+
+    .ctrl-btn[data-mode="2"] .ctrl-swatch {
+      background: linear-gradient(135deg, #f0f6ff, #b87dff 55%, #4de0e8);
+      box-shadow: 0 0 8px rgba(176, 128, 255, 0.7);
+    }
+
+    .btn-rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ff6b8b;
+      box-shadow: 0 0 8px rgba(255, 107, 139, 0.8);
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn.recording .btn-rec-dot {
+      background: #ffffff;
+      animation: recPulse 0.9s ease-in-out infinite;
+    }
+
+    /* Post-recording video preview & download modal */
+    .export-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 3, 10, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .export-modal.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .export-card {
+      width: min(460px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(18, 13, 28, 0.92);
+      border: 1px solid rgba(255, 206, 228, 0.22);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .export-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .export-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff2f8;
+    }
+
+    .export-meta {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 178, 212, 0.14);
+      border: 1px solid rgba(255, 188, 218, 0.22);
+      color: #ffd8ea;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .export-video-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #07050c;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    #export-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .export-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .export-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .export-more {
+      font-size: 12px;
+      color: rgba(255, 204, 226, 0.78);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    .export-more:hover {
+      color: #ffffff;
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      .brand-badge {
+        display: none;
+      }
+
+      .controls {
+        bottom: 12px;
+        padding: 5px 6px;
+        gap: 4px;
+      }
+
+      .ctrl-btn {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+
+      .hint-pill {
+        top: 12px;
+        font-size: 11px;
+        padding: 6px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="HeartWave 3D 粒子星海舞台"></canvas>
+
+  <div class="brand-badge" aria-hidden="true">
+    <span class="brand-dot"></span>
+    <span>HeartWave · 照片粒子星海</span>
+  </div>
+
+  <div class="hint-pill" id="hint-pill">上传或拖入照片 · 点击「录制视频」一键导出蜕变全过程</div>
+
+  <div class="rec-status" id="rec-status" aria-live="polite">
+    <div class="rec-row">
+      <span class="rec-left"><span class="rec-dot"></span>正在录制全过程</span>
+      <span id="rec-timer">00.0s / 10.2s</span>
+    </div>
+    <div class="rec-bar-track">
+      <div class="rec-bar-fill" id="rec-bar-fill"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="drop-overlay" id="drop-overlay">松开鼠标，将照片融入 HeartWave 星海</div>
+
+  <input id="file-input" type="file" accept="image/*" />
+
+  <div class="controls" id="controls" role="toolbar" aria-label="HeartWave 控制台">
+    <button class="ctrl-btn" id="btn-upload" type="button" title="上传本地照片">上传照片</button>
+    <button class="ctrl-btn primary" id="btn-record" type="button" title="录制照片变成 HeartWave 全过程并导出视频">
+      <span class="btn-rec-dot" aria-hidden="true"></span>
+      <span id="record-label">录制视频</span>
+    </button>
+    <button class="ctrl-btn" id="btn-shatter" type="button" title="切换撕碎融心或还原照片">撕碎融心</button>
+    <button class="ctrl-btn" id="btn-replay" type="button" title="从完整照片重新播放 (R)">重播</button>
+    <button class="ctrl-btn" id="btn-mode" type="button" data-mode="1" title="切换色彩融合模式">
+      <span class="ctrl-swatch" aria-hidden="true"></span>
+      <span id="mode-label">原图星彩</span>
+    </button>
+    <button class="ctrl-btn" id="btn-pause" type="button" title="暂停或继续 (Space)">暂停</button>
+    <span class="ctrl-divider" aria-hidden="true"></span>
+    <a class="ctrl-btn more-link" id="btn-more" href="https://chat.xiangban.xyz/contact" target="_blank" rel="noopener noreferrer" title="前往联系页面了解更多或联系我们">更多 ↗</a>
+  </div>
+
+  <div class="export-modal" id="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="export-card">
+      <div class="export-head">
+        <span class="export-title" id="export-title">HeartWave 视频已生成</span>
+        <span class="export-meta" id="export-meta">WEBM · 0.0 MB</span>
+      </div>
+      <div class="export-video-wrap">
+        <video id="export-video" controls autoplay loop muted playsinline></video>
+      </div>
+      <div class="export-actions">
+        <a class="export-more" href="https://chat.xiangban.xyz/contact" target="_blank" rel="noopener noreferrer">更多 · 联系我们 ↗</a>
+        <div class="export-btns">
+          <button class="ctrl-btn" id="btn-close-modal" type="button">继续创作</button>
+          <button class="ctrl-btn primary" id="btn-download-video" type="button">下载视频</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('stage');
+      const controlsEl = document.getElementById('controls');
+      const hintEl = document.getElementById('hint-pill');
+      const recStatusEl = document.getElementById('rec-status');
+      const recTimerEl = document.getElementById('rec-timer');
+      const recBarFillEl = document.getElementById('rec-bar-fill');
+      const toastEl = document.getElementById('toast');
+      const dropOverlay = document.getElementById('drop-overlay');
+      const fileInput = document.getElementById('file-input');
+
+      const btnUpload = document.getElementById('btn-upload');
+      const btnRecord = document.getElementById('btn-record');
+      const recordLabel = document.getElementById('record-label');
+      const btnShatter = document.getElementById('btn-shatter');
+      const btnReplay = document.getElementById('btn-replay');
+      const btnMode = document.getElementById('btn-mode');
+      const modeLabel = document.getElementById('mode-label');
+      const btnPause = document.getElementById('btn-pause');
+
+      const exportModal = document.getElementById('export-modal');
+      const exportVideo = document.getElementById('export-video');
+      const exportMeta = document.getElementById('export-meta');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+      const btnDownloadVideo = document.getElementById('btn-download-video');
+
+      const FUSION_MODES = [
+        {
+          name: '柔融樱粉',
+          photoMix: 0.22,
+          heartDeep: [0.20, 0.04, 0.12],
+          heartMid: [0.87, 0.45, 0.64],
+          heartBright: [1.0, 0.87, 0.93],
+          crackColor: [1.0, 0.86, 0.94],
+          floorCenter: [0.96, 0.54, 0.73],
+          floorMid: [0.76, 0.63, 0.90],
+          floorOuter: [0.53, 0.59, 0.88],
+          floorShadow: [0.14, 0.12, 0.27],
+          nebulaTop: [0.40, 0.12, 0.25],
+          nebulaBottom: [0.22, 0.18, 0.44]
+        },
+        {
+          name: '原图星彩',
+          photoMix: 0.88,
+          heartDeep: [0.18, 0.06, 0.14],
+          heartMid: [0.88, 0.56, 0.70],
+          heartBright: [1.0, 0.92, 0.96],
+          crackColor: [1.0, 0.94, 0.98],
+          floorCenter: [0.94, 0.62, 0.78],
+          floorMid: [0.74, 0.66, 0.92],
+          floorOuter: [0.50, 0.60, 0.88],
+          floorShadow: [0.12, 0.12, 0.24],
+          nebulaTop: [0.34, 0.14, 0.26],
+          nebulaBottom: [0.18, 0.18, 0.40]
+        },
+        {
+          name: '极光幻紫',
+          photoMix: 0.20,
+          heartDeep: [0.12, 0.06, 0.26],
+          heartMid: [0.68, 0.45, 0.96],
+          heartBright: [0.94, 0.90, 1.0],
+          crackColor: [0.88, 0.94, 1.0],
+          floorCenter: [0.82, 0.55, 1.0],
+          floorMid: [0.46, 0.73, 0.95],
+          floorOuter: [0.29, 0.84, 0.88],
+          floorShadow: [0.09, 0.18, 0.32],
+          nebulaTop: [0.25, 0.12, 0.44],
+          nebulaBottom: [0.10, 0.25, 0.38]
+        }
+      ];
+
+      let modeIndex = 1;
+      let paused = false;
+      let animTime = 0;
+      let lastFrameMs = performance.now();
+      let idleTimer = 0;
+      let toastTimer = 0;
+
+      const seq = {
+        morph: 0.0,
+        targetMorph: 0.0,
+        holdTimer: 1.85,
+        autoPlay: true
+      };
+
+      const camera = {
+        yaw: 0.08,
+        pitch: 0.055,
+        targetYaw: 0.08,
+        targetPitch: 0.055,
+        zoom: 1.0,
+        targetZoom: 1.0,
+        dragging: false,
+        moved: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0,
+        idleSeconds: 0
+      };
+
+      const pointer = {
+        x: 0,
+        z: 0,
+        strength: 0,
+        targetStrength: 0
+      };
+
+      // Video recording state
+      const rec = {
+        active: false,
+        duration: 10.2,
+        elapsed: 0,
+        recorder: null,
+        stream: null,
+        chunks: [],
+        mimeType: 'video/webm',
+        ext: 'webm',
+        objectUrl: null,
+        filename: 'heartwave.webm'
+      };
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('visible');
+        }, 3200);
+      }
+
+      function bumpIdle() {
+        controlsEl.classList.remove('idle');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () {
+          if (!rec.active) controlsEl.classList.add('idle');
+        }, 3200);
+      }
+      bumpIdle();
+
+      setTimeout(function () {
+        hintEl.classList.add('fade-out');
+      }, 5200);
+
+      function updateShatterButton() {
+        const towardHeart = seq.targetMorph > 0.5 || (seq.autoPlay && seq.morph < 0.5);
+        btnShatter.textContent = (towardHeart && seq.targetMorph > 0.5) || seq.morph > 0.45 ? '还原照片' : '撕碎融心';
+        if (seq.targetMorph < 0.5 && seq.morph <= 0.45) {
+          btnShatter.textContent = '撕碎融心';
+        }
+      }
+
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Built-in Default Poetic Artwork (1024x1280)
+      // -----------------------------------------------------------------------
+      function createDefaultArtwork() {
+        const w = 1024;
+        const h = 1280;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const c = off.getContext('2d');
+        c.save();
+        c.scale(1.6, 1.6);
+        const lw = 640;
+        const lh = 800;
+
+        const sky = c.createLinearGradient(0, 0, 0, lh * 0.72);
+        sky.addColorStop(0.0, '#141536');
+        sky.addColorStop(0.32, '#3a2359');
+        sky.addColorStop(0.62, '#9a4375');
+        sky.addColorStop(0.86, '#eb88a4');
+        sky.addColorStop(1.0, '#ffd4c7');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, lw, lh);
+
+        const moonX = lw * 0.62;
+        const moonY = lh * 0.30;
+        const halo = c.createRadialGradient(moonX, moonY, 12, moonX, moonY, 220);
+        halo.addColorStop(0.0, 'rgba(255, 246, 240, 0.95)');
+        halo.addColorStop(0.22, 'rgba(255, 206, 224, 0.58)');
+        halo.addColorStop(0.55, 'rgba(218, 124, 178, 0.20)');
+        halo.addColorStop(1.0, 'rgba(60, 30, 80, 0)');
+        c.fillStyle = halo;
+        c.fillRect(0, 0, lw, lh);
+
+        c.fillStyle = '#fff9f2';
+        c.beginPath();
+        c.arc(moonX, moonY, 44, 0, Math.PI * 2);
+        c.fill();
+
+        const rng = createRng(7712);
+        for (let i = 0; i < 130; i++) {
+          const sx = rng() * lw;
+          const sy = rng() * lh * 0.52;
+          const sr = 0.6 + rng() * 1.6;
+          c.fillStyle = 'rgba(255, 244, 252, ' + (0.25 + rng() * 0.7) + ')';
+          c.beginPath();
+          c.arc(sx, sy, sr, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        c.fillStyle = '#332048';
+        c.beginPath();
+        c.moveTo(0, lh * 0.66);
+        c.quadraticCurveTo(lw * 0.18, lh * 0.52, lw * 0.42, lh * 0.62);
+        c.quadraticCurveTo(lw * 0.72, lh * 0.48, lw, lh * 0.60);
+        c.lineTo(lw, lh * 0.72);
+        c.lineTo(0, lh * 0.72);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#201432';
+        c.beginPath();
+        c.moveTo(0, lh * 0.69);
+        c.quadraticCurveTo(lw * 0.28, lh * 0.58, lw * 0.56, lh * 0.67);
+        c.quadraticCurveTo(lw * 0.80, lh * 0.60, lw, lh * 0.68);
+        c.lineTo(lw, lh * 0.74);
+        c.lineTo(0, lh * 0.74);
+        c.closePath();
+        c.fill();
+
+        const water = c.createLinearGradient(0, lh * 0.67, 0, lh);
+        water.addColorStop(0.0, '#442654');
+        water.addColorStop(0.45, '#251a40');
+        water.addColorStop(1.0, '#100c22');
+        c.fillStyle = water;
+        c.fillRect(0, lh * 0.67, lw, lh * 0.33);
+
+        for (let i = 0; i < 75; i++) {
+          const ry = lh * 0.69 + Math.pow(rng(), 0.85) * lh * 0.28;
+          const rw = (18 + rng() * 90) * (0.45 + (ry - lh * 0.67) / (lh * 0.33));
+          const rx = moonX + (rng() - 0.5) * 140 - rw * 0.5;
+          c.fillStyle = rng() > 0.35 ? 'rgba(255, 206, 224, 0.36)' : 'rgba(255, 245, 236, 0.55)';
+          c.fillRect(rx, ry, rw, 2 + rng() * 2.2);
+        }
+
+        c.strokeStyle = '#1b0f22';
+        c.lineWidth = 13;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-10, lh * 0.32);
+        c.quadraticCurveTo(lw * 0.22, lh * 0.26, lw * 0.44, lh * 0.14);
+        c.stroke();
+
+        c.lineWidth = 7;
+        c.beginPath();
+        c.moveTo(lw * 0.16, lh * 0.27);
+        c.quadraticCurveTo(lw * 0.34, lh * 0.34, lw * 0.52, lh * 0.28);
+        c.stroke();
+
+        for (let i = 0; i < 320; i++) {
+          const t = rng();
+          const cx = t * lw * 0.56 + (rng() - 0.5) * 95;
+          const cy = lh * (0.28 - t * 0.14) + (rng() - 0.5) * 115;
+          const r = 3.5 + rng() * 13;
+          const pick = rng();
+          c.fillStyle = pick > 0.72
+            ? 'rgba(255, 234, 244, 0.85)'
+            : (pick > 0.30 ? 'rgba(247, 152, 194, 0.82)' : 'rgba(214, 92, 146, 0.78)');
+          c.beginPath();
+          c.arc(cx, cy, r, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        for (let i = 0; i < 64; i++) {
+          const px = rng() * lw;
+          const py = lh * 0.18 + rng() * lh * 0.76;
+          c.save();
+          c.translate(px, py);
+          c.rotate(rng() * Math.PI);
+          c.fillStyle = 'rgba(255, 208, 228, 0.82)';
+          c.beginPath();
+          c.ellipse(0, 0, 5.2, 2.6, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+
+        c.strokeStyle = 'rgba(255, 236, 244, 0.84)';
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, lw - 6, lh - 6);
+        c.restore();
+
+        return off;
+      }
+
+      // -----------------------------------------------------------------------
+      // Taubin 3D Implicit Heart Math & Destination Pool
+      // -----------------------------------------------------------------------
+      function evalHeart(x, y, z) {
+        const x2 = x * x;
+        const y2 = y * y;
+        const z2 = z * z;
+        const y3 = y2 * y;
+        const a = x2 + 2.25 * z2 + y2 - 1.0;
+        const a2 = a * a;
+        const f = a2 * a - x2 * y3 - 0.1125 * z2 * y3;
+        const dfdx = 6.0 * a2 * x - 2.0 * x * y3;
+        const dfdy = 6.0 * a2 * y - 3.0 * x2 * y2 - 0.3375 * z2 * y2;
+        const dfdz = 13.5 * a2 * z - 0.225 * z * y3;
+        return { f: f, gx: dfdx, gy: dfdy, gz: dfdz };
+      }
+
+      function buildDestinationPool(totalCount, rng) {
+        const heartCount = Math.round(totalCount * 0.55);
+        const wingCount = Math.round(totalCount * 0.16);
+        const streamCount = Math.round(totalCount * 0.04);
+        const floorCount = totalCount - heartCount - wingCount - streamCount;
+
+        const HEART_OFFSET_Y = 0.54;
+        const HEART_SCALE = 1.06;
+
+        function sampleHeartPoint(flankBias) {
+          for (let attempt = 0; attempt < 96; attempt++) {
+            let x = (rng() * 2 - 1) * 1.25;
+            let y = -1.12 + rng() * 2.48;
+            let z = (rng() * 2 - 1) * 0.82;
+
+            if (flankBias) {
+              x = (rng() < 0.5 ? -1 : 1) * (0.34 + rng() * 0.90);
+              y = -0.58 + rng() * 1.42;
+            }
+
+            let ok = true;
+            let res = null;
+            for (let it = 0; it < 6; it++) {
+              res = evalHeart(x, y, z);
+              const g2 = res.gx * res.gx + res.gy * res.gy + res.gz * res.gz;
+              if (g2 < 1e-6) {
+                ok = false;
+                break;
+              }
+              const step = res.f / g2;
+              x -= res.gx * step;
+              y -= res.gy * step;
+              z -= res.gz * step;
+            }
+            if (!ok) continue;
+
+            res = evalHeart(x, y, z);
+            const gLen = Math.hypot(res.gx, res.gy, res.gz);
+            if (Math.abs(res.f) < 0.015 && gLen > 1e-4 && Math.abs(x) < 1.35 && y > -1.25 && y < 1.42) {
+              return { x: x, y: y, z: z, nx: res.gx / gLen, ny: res.gy / gLen, nz: res.gz / gLen };
+            }
+          }
+          return { x: 0, y: 0, z: 0.65, nx: 0, ny: 0, nz: 1 };
+        }
+
+        function allocLayer(n) {
+          return {
+            n: n,
+            tx: new Float32Array(n),
+            ty: new Float32Array(n),
+            tz: new Float32Array(n),
+            nx: new Float32Array(n),
+            ny: new Float32Array(n),
+            nz: new Float32Array(n),
+            size: new Float32Array(n),
+            tone: new Float32Array(n),
+            glow: new Float32Array(n),
+            aspect: new Float32Array(n),
+            speed: new Float32Array(n)
+          };
+        }
+
+        const heart = allocLayer(heartCount);
+        for (let i = 0; i < heartCount; i++) {
+          const h = sampleHeartPoint(false);
+          const isShell = rng() < 0.78;
+          let x = h.x;
+          let y = h.y;
+          let z = h.z;
+          if (isShell) {
+            const jitter = (rng() - 0.45) * 0.055;
+            x += h.nx * jitter;
+            y += h.ny * jitter;
+            z += h.nz * jitter;
+          } else {
+            const radial = 0.58 + Math.pow(rng(), 0.55) * 0.38;
+            x *= radial;
+            y *= radial;
+            z *= radial;
+          }
+          heart.tx[i] = x * HEART_SCALE;
+          heart.ty[i] = y * HEART_SCALE + HEART_OFFSET_Y;
+          heart.tz[i] = z * HEART_SCALE;
+          heart.nx[i] = h.nx;
+          heart.ny[i] = h.ny;
+          heart.nz[i] = h.nz;
+          const rSize = rng();
+          heart.size[i] = rSize > 0.94 ? 2.25 + rng() * 1.45 : (rSize > 0.72 ? 1.35 + rng() * 0.85 : 0.74 + rng() * 0.64);
+          heart.tone[i] = isShell ? 0.35 + rng() * 0.65 : rng() * 0.38;
+          heart.glow[i] = isShell && rng() < 0.24 ? 0.65 + rng() * 0.35 : 0.0;
+          heart.aspect[i] = 0.58 + rng() * 0.82;
+          heart.speed[i] = 0.6 + rng() * 1.4;
+        }
+
+        const wing = allocLayer(wingCount);
+        for (let i = 0; i < wingCount; i++) {
+          let h = sampleHeartPoint(true);
+          let guard = 0;
+          while ((Math.abs(h.x) < 0.28 || h.y < -0.62 || h.y > 0.85) && guard < 12) {
+            h = sampleHeartPoint(true);
+            guard++;
+          }
+          wing.tx[i] = h.x * HEART_SCALE;
+          wing.ty[i] = h.y * HEART_SCALE + HEART_OFFSET_Y;
+          wing.tz[i] = h.z * HEART_SCALE;
+          wing.nx[i] = h.nx;
+          wing.ny[i] = h.ny;
+          wing.nz[i] = h.nz;
+          const rSize = rng();
+          wing.size[i] = rSize > 0.91 ? 2.1 + rng() * 1.25 : 0.82 + rng() * 1.08;
+          wing.tone[i] = 0.42 + rng() * 0.58;
+          wing.glow[i] = rng() < 0.20 ? 0.55 + rng() * 0.45 : 0.0;
+          wing.aspect[i] = 0.55 + rng() * 0.90;
+          wing.speed[i] = 0.19 + rng() * 0.15;
+        }
+
+        const stream = allocLayer(streamCount);
+        for (let i = 0; i < streamCount; i++) {
+          const angle = rng() * Math.PI * 2;
+          const radius = Math.pow(rng(), 0.58) * 0.78;
+          const isRising = rng() < 0.36;
+          stream.tx[i] = Math.cos(angle) * radius;
+          stream.ty[i] = -0.35 - rng() * 0.98;
+          stream.tz[i] = Math.sin(angle) * radius * 0.85;
+          stream.nx[i] = Math.cos(angle);
+          stream.ny[i] = isRising ? 0.65 : -0.65;
+          stream.nz[i] = Math.sin(angle);
+          const rSize = rng();
+          stream.size[i] = rSize > 0.84 ? 2.45 + rng() * 1.55 : 0.85 + rng() * 1.15;
+          stream.tone[i] = isRising ? 0.55 + rng() * 0.45 : 0.35 + rng() * 0.65;
+          stream.glow[i] = rng() < 0.30 ? 0.55 + rng() * 0.45 : 0.0;
+          stream.aspect[i] = 0.52 + rng() * 0.88;
+          stream.speed[i] = (isRising ? -1.0 : 1.0) * (0.20 + rng() * 0.22);
+        }
+
+        const floor = allocLayer(floorCount);
+        for (let i = 0; i < floorCount; i++) {
+          const r = Math.pow(rng(), 0.70) * 2.85;
+          const theta = rng() * Math.PI * 2;
+          floor.tx[i] = Math.cos(theta) * r * (1.12 + 0.08 * Math.sin(theta * 2.0));
+          floor.ty[i] = -1.32 + (rng() - 0.5) * 0.035;
+          floor.tz[i] = Math.sin(theta) * r * 0.88;
+          floor.nx[i] = Math.cos(theta) * 0.25;
+          floor.ny[i] = 0.96;
+          floor.nz[i] = Math.sin(theta) * 0.25;
+          const rSize = rng();
+          floor.size[i] = rSize > 0.91 ? 2.35 + rng() * 1.55 : (rSize > 0.62 ? 1.3 + rng() * 0.95 : 0.74 + rng() * 0.64);
+          floor.tone[i] = rng();
+          floor.glow[i] = rng() < 0.22 ? 0.5 + rng() * 0.5 : 0.0;
+          floor.aspect[i] = 0.58 + rng() * 0.84;
+          floor.speed[i] = 0.5 + rng() * 1.2;
+        }
+
+        return { heart: heart, wing: wing, stream: stream, floor: floor };
+      }
+
+      // -----------------------------------------------------------------------
+      // Build 1-to-1 Photo Pixels -> Voronoi Shards -> 4-Layer HeartWave Buffers
+      // -----------------------------------------------------------------------
+      function buildParticleDataFromImage(imgSource) {
+        const rng = createRng(20261208);
+
+        const srcW = imgSource.naturalWidth || imgSource.videoWidth || imgSource.width || 1024;
+        const srcH = imgSource.naturalHeight || imgSource.videoHeight || imgSource.height || 1280;
+        const rawAspect = srcW / Math.max(1, srcH);
+        const aspect = Math.max(0.55, Math.min(1.75, rawAspect));
+
+        const TARGET_PIXELS = 64000;
+        const cols = Math.max(120, Math.round(Math.sqrt(TARGET_PIXELS * aspect)));
+        const rows = Math.max(120, Math.round(TARGET_PIXELS / cols));
+        const TOTAL = cols * rows;
+
+        function drawCropped(ctx, targetW, targetH) {
+          if (rawAspect > aspect) {
+            const cropW = srcH * aspect;
+            ctx.drawImage(imgSource, (srcW - cropW) * 0.5, 0, cropW, srcH, 0, 0, targetW, targetH);
+          } else if (rawAspect < aspect) {
+            const cropH = srcW / aspect;
+            ctx.drawImage(imgSource, 0, (srcH - cropH) * 0.5, srcW, cropH, 0, 0, targetW, targetH);
+          } else {
+            ctx.drawImage(imgSource, 0, 0, targetW, targetH);
+          }
+        }
+
+        const sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = cols;
+        sampleCanvas.height = rows;
+        const sctx = sampleCanvas.getContext('2d');
+        drawCropped(sctx, cols, rows);
+        const imgData = sctx.getImageData(0, 0, cols, rows).data;
+
+        const texSize = Math.max(srcW, srcH) > 1024 ? 2048 : 1024;
+        const hdCanvas = document.createElement('canvas');
+        hdCanvas.width = texSize;
+        hdCanvas.height = texSize;
+        const hdCtx = hdCanvas.getContext('2d');
+        hdCtx.fillStyle = '#140c1e';
+        hdCtx.fillRect(0, 0, texSize, texSize);
+        drawCropped(hdCtx, texSize, texSize);
+
+        const photoH = aspect > 1.25 ? 2.15 : 2.55;
+        const photoW = photoH * aspect;
+        const photoCenterY = 0.14;
+        const cellWorld = Math.max(photoW / cols, photoH / rows);
+
+        const SHARD_COUNT = 28;
+        const shards = [];
+        for (let s = 0; s < SHARD_COUNT; s++) {
+          const sx = (rng() * 2 - 1) * 0.92;
+          const sy = (rng() * 2 - 1) * 0.92;
+          const ang = Math.atan2(sy, sx) + (rng() - 0.5) * 0.7;
+          const spd = 0.65 + rng() * 0.95;
+          shards.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.82 + 0.12,
+            vz: (rng() - 0.35) * 1.35,
+            delay: Math.min(0.28, (1.0 - Math.hypot(sx, sy) * 0.55) * 0.16 + rng() * 0.12)
+          });
+        }
+
+        const pool = buildDestinationPool(TOTAL, rng);
+        const indices = new Uint32Array(TOTAL);
+        const floorScore = new Float32Array(TOTAL);
+        for (let r = 0; r < rows; r++) {
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          for (let c = 0; c < cols; c++) {
+            const idx = r * cols + c;
+            const nx = (c + 0.5) / cols * 2.0 - 1.0;
+            indices[idx] = idx;
+            floorScore[idx] = -ny + 0.32 * Math.abs(nx) + (rng() - 0.5) * 0.25;
+          }
+        }
+        indices.sort(function (a, b) {
+          return floorScore[b] - floorScore[a];
+        });
+
+        const assignedLayer = new Uint8Array(TOTAL);
+        const assignedSubIdx = new Uint32Array(TOTAL);
+        const floorN = pool.floor.n;
+        const wingN = pool.wing.n;
+        const streamN = pool.stream.n;
+        const heartN = pool.heart.n;
+
+        for (let k = 0; k < floorN; k++) {
+          const pIdx = indices[k];
+          assignedLayer[pIdx] = 3;
+          assignedSubIdx[pIdx] = k;
+        }
+
+        const remCount = TOTAL - floorN;
+        const remIndices = indices.subarray(floorN);
+        const wingScore = new Float32Array(TOTAL);
+        for (let k = 0; k < remCount; k++) {
+          const pIdx = remIndices[k];
+          const r = Math.floor(pIdx / cols);
+          const c = pIdx - r * cols;
+          const nx = (c + 0.5) / cols * 2.0 - 1.0;
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          wingScore[pIdx] = Math.abs(nx) - 0.18 * Math.abs(ny) + (rng() - 0.5) * 0.28;
+        }
+        remIndices.sort(function (a, b) {
+          return wingScore[b] - wingScore[a];
+        });
+
+        for (let k = 0; k < wingN; k++) {
+          const pIdx = remIndices[k];
+          assignedLayer[pIdx] = 1;
+          assignedSubIdx[pIdx] = k;
+        }
+
+        const coreAndStream = remIndices.subarray(wingN);
+        for (let k = coreAndStream.length - 1; k > 0; k--) {
+          const j = Math.floor(rng() * (k + 1));
+          const tmp = coreAndStream[k];
+          coreAndStream[k] = coreAndStream[j];
+          coreAndStream[j] = tmp;
+        }
+        for (let k = 0; k < streamN; k++) {
+          const pIdx = coreAndStream[k];
+          assignedLayer[pIdx] = 2;
+          assignedSubIdx[pIdx] = k;
+        }
+        for (let k = 0; k < heartN; k++) {
+          const pIdx = coreAndStream[streamN + k];
+          assignedLayer[pIdx] = 0;
+          assignedSubIdx[pIdx] = k;
+        }
+
+        const aPhotoPos = new Float32Array(TOTAL * 3);
+        const aPhotoCol = new Float32Array(TOTAL * 3);
+        const aShard = new Float32Array(TOTAL * 4);
+        const aTargetPos = new Float32Array(TOTAL * 3);
+        const aTargetNrm = new Float32Array(TOTAL * 3);
+        const aMeta = new Float32Array(TOTAL * 4);
+        const aExtra = new Float32Array(TOTAL * 4);
+        const tearMask = new Uint8Array(TOTAL * 4);
+
+        for (let r = 0; r < rows; r++) {
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          const py = photoCenterY + ny * (photoH * 0.5);
+
+          for (let c = 0; c < cols; c++) {
+            const pIdx = r * cols + c;
+            const i3 = pIdx * 3;
+            const i4 = pIdx * 4;
+            const nx = (c + 0.5) / cols * 2.0 - 1.0;
+            const px = nx * (photoW * 0.5);
+
+            const rgba = pIdx * 4;
+            let pr = imgData[rgba] / 255.0;
+            let pg = imgData[rgba + 1] / 255.0;
+            let pb = imgData[rgba + 2] / 255.0;
+            const pa = imgData[rgba + 3] / 255.0;
+            if (pa < 0.99) {
+              pr = pr * pa + 0.08 * (1.0 - pa);
+              pg = pg * pa + 0.05 * (1.0 - pa);
+              pb = pb * pa + 0.12 * (1.0 - pa);
+            }
+
+            const jx = nx + 0.055 * Math.sin(ny * 11.0 + nx * 5.0) + 0.025 * Math.cos(ny * 23.0);
+            const jy = ny + 0.055 * Math.cos(nx * 11.0 - ny * 5.0) + 0.025 * Math.sin(nx * 23.0);
+
+            let bestIdx = 0;
+            let d1 = 1e9;
+            let d2 = 1e9;
+            for (let s = 0; s < SHARD_COUNT; s++) {
+              const dx = jx - shards[s].x;
+              const dy = jy - shards[s].y;
+              const d = dx * dx + dy * dy;
+              if (d < d1) {
+                d2 = d1;
+                d1 = d;
+                bestIdx = s;
+              } else if (d < d2) {
+                d2 = d;
+              }
+            }
+
+            const crackDist = Math.sqrt(d2) - Math.sqrt(d1);
+            const edgeGlow = Math.max(0.0, Math.min(1.0, 1.0 - crackDist / 0.105));
+            const sh = shards[bestIdx];
+
+            const edgeBias = (1.0 - edgeGlow) * 0.14;
+            const outerBias = (1.0 - Math.min(1.0, Math.hypot(nx, ny) * 0.72)) * 0.12;
+            const dissolveJitter = rng();
+            const tearDelay = Math.max(0.0, Math.min(0.42, sh.delay * 0.65 + edgeBias + outerBias + dissolveJitter * 0.06));
+
+            tearMask[i4] = Math.round(tearDelay * 255);
+            tearMask[i4 + 1] = Math.round(edgeGlow * 255);
+            tearMask[i4 + 2] = Math.round(dissolveJitter * 255);
+            tearMask[i4 + 3] = 255;
+
+            aPhotoPos[i3] = px;
+            aPhotoPos[i3 + 1] = py;
+            aPhotoPos[i3 + 2] = tearDelay;
+
+            aPhotoCol[i3] = pr;
+            aPhotoCol[i3 + 1] = pg;
+            aPhotoCol[i3 + 2] = pb;
+
+            aShard[i4] = sh.vx + (rng() - 0.5) * 0.18;
+            aShard[i4 + 1] = sh.vy + (rng() - 0.5) * 0.18;
+            aShard[i4 + 2] = sh.vz + (rng() - 0.5) * 0.22;
+            aShard[i4 + 3] = edgeGlow;
+
+            const layer = assignedLayer[pIdx];
+            const sub = assignedSubIdx[pIdx];
+            const src = layer === 0 ? pool.heart : (layer === 1 ? pool.wing : (layer === 2 ? pool.stream : pool.floor));
+
+            aTargetPos[i3] = src.tx[sub];
+            aTargetPos[i3 + 1] = src.ty[sub];
+            aTargetPos[i3 + 2] = src.tz[sub];
+
+            aTargetNrm[i3] = src.nx[sub];
+            aTargetNrm[i3 + 1] = src.ny[sub];
+            aTargetNrm[i3 + 2] = src.nz[sub];
+
+            aMeta[i4] = rng();
+            aMeta[i4 + 1] = layer;
+            aMeta[i4 + 2] = src.size[sub];
+            aMeta[i4 + 3] = src.tone[sub];
+
+            aExtra[i4] = src.glow[sub];
+            aExtra[i4 + 1] = src.aspect[sub];
+            aExtra[i4 + 2] = src.speed[sub];
+            aExtra[i4 + 3] = rng() < 0.5 ? -1.0 : 1.0;
+          }
+        }
+
+        return {
+          count: TOTAL,
+          cols: cols,
+          rows: rows,
+          photoW: photoW,
+          photoH: photoH,
+          photoCenterY: photoCenterY,
+          hdCanvas: hdCanvas,
+          tearMask: tearMask,
+          cellWorld: cellWorld,
+          aPhotoPos: aPhotoPos,
+          aPhotoCol: aPhotoCol,
+          aShard: aShard,
+          aTargetPos: aTargetPos,
+          aTargetNrm: aTargetNrm,
+          aMeta: aMeta,
+          aExtra: aExtra
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // WebGL1 Pipeline (Opaque alpha:false for clean video capture)
+      // -----------------------------------------------------------------------
+      const gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: true,
+        depth: true,
+        powerPreference: 'high-performance'
+      }) || canvas.getContext('experimental-webgl', {
+        alpha: false,
+        antialias: true,
+        depth: true
+      });
+
+      function createShader(glCtx, type, source) {
+        const shader = glCtx.createShader(type);
+        glCtx.shaderSource(shader, source);
+        glCtx.compileShader(shader);
+        if (!glCtx.getShaderParameter(shader, glCtx.COMPILE_STATUS)) {
+          const msg = glCtx.getShaderInfoLog(shader);
+          glCtx.deleteShader(shader);
+          throw new Error('Shader compile error: ' + msg);
+        }
+        return shader;
+      }
+
+      function createProgram(glCtx, vsSrc, fsSrc) {
+        const prog = glCtx.createProgram();
+        const vs = createShader(glCtx, glCtx.VERTEX_SHADER, vsSrc);
+        const fs = createShader(glCtx, glCtx.FRAGMENT_SHADER, fsSrc);
+        glCtx.attachShader(prog, vs);
+        glCtx.attachShader(prog, fs);
+        glCtx.linkProgram(prog);
+        glCtx.deleteShader(vs);
+        glCtx.deleteShader(fs);
+        if (!glCtx.getProgramParameter(prog, glCtx.LINK_STATUS)) {
+          const msg = glCtx.getProgramInfoLog(prog);
+          glCtx.deleteProgram(prog);
+          throw new Error('Program link error: ' + msg);
+        }
+        return prog;
+      }
+
+      function buildPerspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1.0 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function buildViewMatrix(yaw, pitch, dist) {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+
+        const targetY = -0.14;
+        const eyeX = dist * cp * sy;
+        const eyeY = targetY + dist * sp;
+        const eyeZ = dist * cp * cy;
+
+        let fx = -eyeX;
+        let fy = targetY - eyeY;
+        let fz = -eyeZ;
+        const fLen = Math.hypot(fx, fy, fz) || 1;
+        fx /= fLen;
+        fy /= fLen;
+        fz /= fLen;
+
+        let rx = -fz;
+        let ry = 0;
+        let rz = fx;
+        const rLen = Math.hypot(rx, ry, rz) || 1;
+        rx /= rLen;
+        ry /= rLen;
+        rz /= rLen;
+
+        const ux = ry * fz - rz * fy;
+        const uy = rz * fx - rx * fz;
+        const uz = rx * fy - ry * fx;
+
+        return new Float32Array([
+          rx, ux, -fx, 0,
+          ry, uy, -fy, 0,
+          rz, uz, -fz, 0,
+          -(rx * eyeX + ry * eyeY + rz * eyeZ),
+          -(ux * eyeX + uy * eyeY + uz * eyeZ),
+          (fx * eyeX + fy * eyeY + fz * eyeZ),
+          1
+        ]);
+      }
+
+      const defaultArt = createDefaultArtwork();
+      let currentData = buildParticleDataFromImage(defaultArt);
+      let uploadImageHook = null;
+
+      function runWebGL() {
+        const bgVS = [
+          'attribute vec2 aQuad;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vUv = aQuad * 0.5 + 0.5;',
+          '  gl_Position = vec4(aQuad, 0.0, 1.0);',
+          '}'
+        ].join('\n');
+
+        const bgFS = [
+          'precision mediump float;',
+          'varying vec2 vUv;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform float uAspect;',
+          'uniform vec3 uNebulaTop;',
+          'uniform vec3 uNebulaBottom;',
+          'void main() {',
+          '  vec2 p = vUv - 0.5;',
+          '  p.x *= uAspect;',
+          '  // Deep obsidian radial studio backdrop baked into opaque canvas for crisp video capture',
+          '  float vig = length(vUv - vec2(0.5, 0.44));',
+          '  vec3 baseBg = mix(vec3(0.070, 0.042, 0.102), vec3(0.016, 0.012, 0.028), smoothstep(0.0, 0.78, vig));',
+          '  float pulse = 1.0 + 0.06 * sin(uTime * 2.2);',
+          '  vec2 topC = p - vec2(0.0, 0.12);',
+          '  float gTop = exp(-dot(topC, topC) * 4.2) * (0.14 + 0.12 * uMorph) * pulse;',
+          '  vec2 botC = vec2(p.x * 0.58, (p.y + 0.31) * 1.75);',
+          '  float gBot = exp(-dot(botC, botC) * 5.2) * (0.06 + 0.22 * uMorph);',
+          '  vec3 col = baseBg + uNebulaTop * gTop + uNebulaBottom * gBot;',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
+        const photoVS = [
+          'precision highp float;',
+          'attribute vec4 aPhotoQuad;',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vUv = aPhotoQuad.zw;',
+          '  vLocalPos = aPhotoQuad.xy;',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
+          '  float ct = cos(tilt);',
+          '  float st = sin(tilt);',
+          '  vec3 pPos = vec3(aPhotoQuad.x * ct, aPhotoQuad.y + sin(uTime * 1.35) * 0.045, aPhotoQuad.x * st);',
+          '  gl_Position = uProj * uView * vec4(pPos, 1.0);',
+          '}'
+        ].join('\n');
+
+        const photoFS = [
+          'precision highp float;',
+          'uniform sampler2D uPhotoTex;',
+          'uniform sampler2D uTearTex;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform vec2 uGridSize;',
+          'uniform vec3 uCrackColor;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vec4 tear = texture2D(uTearTex, vUv);',
+          '  float tearDelay = tear.r;',
+          '  float edgeGlow = tear.g;',
+          '  float jitter = tear.b;',
+          '  float localP = clamp((uMorph - tearDelay * 0.56) / (1.0 - tearDelay * 0.56), 0.0, 1.0);',
+          '  float dissolveAt = 0.075 + jitter * 0.025;',
+          '  if (localP > dissolveAt) discard;',
+          '',
+          '  float pixAmount = smoothstep(0.012, 0.085, localP);',
+          '  vec2 pixUv = (floor(vUv * uGridSize) + 0.5) / uGridSize;',
+          '  vec2 sampleUv = mix(vUv, pixUv, pixAmount);',
+          '  vec3 col = texture2D(uPhotoTex, sampleUv).rgb;',
+          '',
+          '  float sheen = exp(-pow((vLocalPos.x * 0.65 + vLocalPos.y * 0.45 - sin(uTime * 0.9) * 1.35) * 3.2, 2.0)) * 0.08 * (1.0 - smoothstep(0.0, 0.12, localP));',
+          '  float rimDist = max(abs(vUv.x - 0.5), abs(vUv.y - 0.5));',
+          '  float borderGlow = smoothstep(0.492, 0.50, rimDist) * 0.18 * (1.0 - smoothstep(0.0, 0.06, localP));',
+          '  col += vec3(sheen + borderGlow);',
+          '',
+          '  float crackFlash = edgeGlow * smoothstep(0.005, 0.045, localP);',
+          '  col = mix(col, uCrackColor, crackFlash * 0.90);',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
+        const particleVS = [
+          'precision highp float;',
+          'attribute vec3 aPhotoPos;',
+          'attribute vec3 aPhotoCol;',
+          'attribute vec4 aShard;',
+          'attribute vec3 aTargetPos;',
+          'attribute vec3 aTargetNrm;',
+          'attribute vec4 aMeta;',
+          'attribute vec4 aExtra;',
+          '',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform float uScalePx;',
+          'uniform float uCellPx;',
+          'uniform float uPass;',
+          'uniform float uMaxPointSize;',
+          'uniform float uPhotoMix;',
+          'uniform vec3 uPointer;',
+          '',
+          'uniform vec3 uHeartDeep;',
+          'uniform vec3 uHeartMid;',
+          'uniform vec3 uHeartBright;',
+          'uniform vec3 uCrackColor;',
+          'uniform vec3 uFloorCenter;',
+          'uniform vec3 uFloorMid;',
+          'uniform vec3 uFloorOuter;',
+          'uniform vec3 uFloorShadow;',
+          '',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vSpeed;',
+          'varying float vAlpha;',
+          'varying float vCrystal;',
+          '',
+          'float heartbeat(float t, float m) {',
+          '  float phase = mod(t * 0.92, 1.0);',
+          '  float b1 = exp(-pow((phase - 0.14) / 0.075, 2.0));',
+          '  float b2 = 0.62 * exp(-pow((phase - 0.30) / 0.085, 2.0));',
+          '  return (b1 + b2) * smoothstep(0.65, 1.0, m);',
+          '}',
+          '',
+          'void main() {',
+          '  float tearDelay = aPhotoPos.z;',
+          '  float seed = aMeta.x;',
+          '  float layer = aMeta.y;',
+          '  float baseSize = aMeta.z;',
+          '  float tone = aMeta.w;',
+          '  float glow = aExtra.x;',
+          '  float swirlSign = aExtra.w;',
+          '  vAspect = aExtra.y;',
+          '  vSpeed = aExtra.z;',
+          '  vSeed = seed;',
+          '',
+          '  float localP = clamp((uMorph - tearDelay * 0.56) / (1.0 - tearDelay * 0.56), 0.0, 1.0);',
+          '  float easeP = localP * localP * (3.0 - 2.0 * localP);',
+          '',
+          '  vec3 pPos = vec3(aPhotoPos.xy, 0.0);',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
+          '  float ct = cos(tilt);',
+          '  float st = sin(tilt);',
+          '  pPos = vec3(pPos.x * ct, pPos.y + sin(uTime * 1.35) * 0.045, pPos.x * st);',
+          '',
+          '  vec3 tPos = aTargetPos;',
+          '  vec3 nrm = normalize(aTargetNrm);',
+          '  float beat = heartbeat(uTime, localP);',
+          '  float lifeScale = 1.0;',
+          '  float swirl = 0.0;',
+          '',
+          '  if (layer < 0.5) {',
+          '    vec3 center = vec3(0.0, 0.54, 0.0);',
+          '    vec3 rel = tPos - center;',
+          '    float micro = sin(uTime * 1.45 + seed * 18.0 + tPos.y * 2.5) * 0.015;',
+          '    float beatExpand = 1.0 + beat * 0.042 + micro;',
+          '    tPos = center + rel * beatExpand + nrm * (beat * 0.022);',
+          '  } else if (layer < 1.5) {',
+          '    float age = fract(seed + uTime * vSpeed);',
+          '    float fadeIn = smoothstep(0.0, 0.16, age);',
+          '    float fadeOut = 1.0 - smoothstep(0.54, 1.0, age);',
+          '    lifeScale = mix(1.0, fadeIn * fadeOut, smoothstep(0.68, 1.0, localP));',
+          '    float side = tPos.x >= 0.0 ? 1.0 : -1.0;',
+          '    float waveA = sin(tPos.y * 4.2 + uTime * 1.9 + side * 0.8 + age * 2.2);',
+          '    float waveB = cos(tPos.z * 3.6 - uTime * 1.6 + tPos.y * 2.4);',
+          '    float curl = sin(age * 3.14159265);',
+          '    float flare = pow(age, 0.72) * (0.40 + 0.22 * waveA) * (0.65 + 0.35 * curl);',
+          '    tPos.x += side * flare * (0.68 + 0.28 * abs(nrm.x));',
+          '    tPos.z += (nrm.z * 0.32 + 0.18 * waveB) * age;',
+          '    tPos.y += (0.09 * waveA - 0.38 * age * age) * (0.72 + 0.28 * seed);',
+          '    swirl = age;',
+          '  } else if (layer < 2.5) {',
+          '    float dir = vSpeed >= 0.0 ? 1.0 : -1.0;',
+          '    float age = fract(seed + uTime * abs(vSpeed));',
+          '    float t = dir > 0.0 ? age : (1.0 - age);',
+          '    tPos.y = mix(-0.32, -1.30, t);',
+          '    float cone = mix(0.45, 1.48, pow(t, 1.05));',
+          '    float ang = uTime * (0.55 + seed * 0.75) * dir + seed * 12.0;',
+          '    vec2 radial = aTargetPos.xz * cone;',
+          '    float c = cos(ang * 0.35);',
+          '    float s = sin(ang * 0.35);',
+          '    tPos.x = radial.x * c - radial.y * s + sin(uTime * 1.4 + seed * 19.0) * 0.06;',
+          '    tPos.z = radial.x * s + radial.y * c;',
+          '    float edgeFade = smoothstep(0.0, 0.16, age) * (1.0 - smoothstep(0.80, 1.0, age));',
+          '    lifeScale = mix(1.0, edgeFade, smoothstep(0.68, 1.0, localP));',
+          '  } else {',
+          '    float r = length(tPos.xz);',
+          '    float theta = atan(tPos.z, tPos.x);',
+          '    float rot = uTime * 0.055 * (1.0 / (1.0 + r * 0.55));',
+          '    float cr = cos(rot);',
+          '    float sr = sin(rot);',
+          '    vec2 xz = vec2(tPos.x * cr - tPos.z * sr, tPos.x * sr + tPos.z * cr);',
+          '    tPos.x = xz.x;',
+          '    tPos.z = xz.y;',
+          '    float centerMound = 0.28 * exp(-r * r * 1.25);',
+          '    float ripplePhase = sin(r * 7.6 - uTime * 2.65 + sin(theta * 3.0) * 0.35);',
+          '    float ripple = ripplePhase * 0.068 * exp(-r * 0.34);',
+          '    float swell = cos(tPos.x * 2.1 + uTime * 0.9) * sin(tPos.z * 2.1 - uTime * 0.8) * 0.032;',
+          '    float pDist = length(tPos.xz - uPointer.xy);',
+          '    float pWave = sin(pDist * 10.0 - uTime * 6.0) * exp(-pDist * 1.8) * 0.08 * uPointer.z;',
+          '    tPos.y += centerMound + ripple + swell + pWave;',
+          '  }',
+          '  tPos.y += sin(uTime * 1.15) * 0.016;',
+          '',
+          '  float shardEnv = sin(clamp(localP / 0.62, 0.0, 1.0) * 3.14159265);',
+          '  vec3 shardOffset = aShard.xyz * shardEnv * 0.92;',
+          '  float arc = sin(localP * 3.14159265);',
+          '  vec3 basePos = mix(pPos, tPos, easeP) + shardOffset;',
+          '',
+          '  float vortexAng = arc * (1.85 + seed * 1.65) * swirlSign;',
+          '  float cv = cos(vortexAng);',
+          '  float sv = sin(vortexAng);',
+          '  vec2 vXZ = vec2(basePos.x * cv - basePos.z * sv, basePos.x * sv + basePos.z * cv);',
+          '  basePos.x = mix(basePos.x, vXZ.x, arc * 0.68);',
+          '  basePos.z = mix(basePos.z, vXZ.y + arc * (seed - 0.5) * 0.65, arc * 0.82);',
+          '  basePos.y += arc * (0.28 * sin(seed * 21.0 + uTime * 2.0));',
+          '',
+          '  float crackFlash = aShard.w * smoothstep(0.01, 0.08, uMorph) * (1.0 - smoothstep(0.14, 0.42, localP));',
+          '  float sheen = exp(-pow((aPhotoPos.x * 0.65 + aPhotoPos.y * 0.45 - sin(uTime * 0.9) * 1.35) * 3.2, 2.0)) * 0.10 * (1.0 - smoothstep(0.0, 0.15, localP));',
+          '  vec3 photoCol = aPhotoCol + vec3(sheen);',
+          '',
+          '  vec3 heartCol = uHeartMid;',
+          '  if (layer < 1.5) {',
+          '    vec3 lightDir = normalize(vec3(0.32, 0.78, 0.54));',
+          '    float ndl = max(dot(nrm, lightDir), 0.0);',
+          '    float rim = pow(1.0 - max(abs(nrm.z), 0.18), 2.3);',
+          '    float shade = clamp(0.18 + ndl * 0.68 + rim * 0.22 + tone * 0.26 - swirl * 0.12, 0.0, 1.0);',
+          '    heartCol = mix(uHeartDeep, uHeartMid, smoothstep(0.06, 0.64, shade));',
+          '    heartCol = mix(heartCol, uHeartBright, smoothstep(0.68, 1.05, shade));',
+          '    heartCol += uHeartBright * (beat * 0.14 * shade);',
+          '    float luma = dot(aPhotoCol, vec3(0.299, 0.587, 0.114));',
+          '    vec3 photoShaded = aPhotoCol * (0.45 + 0.95 * shade) + uHeartBright * (rim * 0.25);',
+          '    heartCol = mix(heartCol * (0.76 + 0.45 * luma), photoShaded, uPhotoMix);',
+          '  } else if (layer < 2.5) {',
+          '    vec3 targetCol = mix(uHeartMid, uHeartBright, tone);',
+          '    heartCol = mix(targetCol, mix(aPhotoCol, targetCol, 0.35), uPhotoMix);',
+          '  } else {',
+          '    float r = length(aTargetPos.xz);',
+          '    float theta = atan(aTargetPos.z, aTargetPos.x);',
+          '    float centerW = exp(-r * r * 1.25);',
+          '    float midW = smoothstep(0.50, 1.18, r) * (1.0 - smoothstep(1.30, 2.15, r));',
+          '    float outerW = smoothstep(1.25, 2.30, r);',
+          '    float crest = max(0.0, sin(r * 7.6 - uTime * 2.65 + sin(theta * 3.0) * 0.35));',
+          '    vec3 ringCol = mix(uFloorCenter, uFloorMid, smoothstep(0.42, 1.38, r));',
+          '    ringCol = mix(ringCol, uFloorOuter, outerW);',
+          '    float shadowMix = smoothstep(0.0, 0.44, 1.0 - tone) * (0.36 + 0.48 * outerW) * (1.0 - 0.38 * crest);',
+          '    vec3 targetCol = mix(ringCol, uFloorShadow, shadowMix);',
+          '    targetCol = mix(targetCol, uHeartBright, centerW * tone * 0.72 + (midW + crest * 0.35) * step(0.84, tone) * 0.42);',
+          '    heartCol = mix(targetCol, mix(aPhotoCol * (0.55 + 0.65 * crest), targetCol, 0.42), uPhotoMix);',
+          '  }',
+          '',
+          '  float colorMorph = smoothstep(0.40, 0.94, localP);',
+          '  vec3 col = mix(photoCol, heartCol, colorMorph);',
+          '  col = mix(col, uCrackColor, crackFlash * 0.88);',
+          '',
+          '  float twinkleWave = sin(uTime * (2.6 + vSpeed * 2.4) + seed * 62.8318);',
+          '  float sparkle = pow(max(0.0, twinkleWave), 10.0) * smoothstep(0.18, 0.75, localP);',
+          '  col += vec3(0.32, 0.28, 0.34) * sparkle * (layer < 2.5 ? 0.95 : 0.75);',
+          '',
+          '  vec4 viewPos = uView * vec4(basePos, 1.0);',
+          '  gl_Position = uProj * viewPos;',
+          '',
+          '  float dist = max(0.5, -viewPos.z);',
+          '  float emerge = smoothstep(0.055, 0.095, localP);',
+          '  float cellPx = (uCellPx / dist) * 1.28;',
+          '  float particlePx = baseSize * lifeScale * (uScalePx / dist);',
+          '  vCrystal = smoothstep(0.07, 0.26, localP);',
+          '  float pxSize = mix(cellPx, particlePx, vCrystal) * emerge;',
+          '',
+          '  if (uPass > 0.5) {',
+          '    float glowMask = max(step(0.15, glow) * smoothstep(0.45, 0.92, localP), crackFlash * 0.95);',
+          '    pxSize *= (2.2 + sparkle * 1.4 + crackFlash * 1.2) * step(0.02, glowMask);',
+          '    vAlpha = (0.075 + 0.08 * glow + 0.08 * sparkle + crackFlash * 0.22) * lifeScale * glowMask;',
+          '  } else {',
+          '    pxSize *= (1.0 + 0.30 * sparkle);',
+          '    vAlpha = emerge;',
+          '  }',
+          '',
+          '  vColor = col;',
+          '  gl_PointSize = clamp(pxSize, 0.0, uMaxPointSize);',
+          '}'
+        ].join('\n');
+
+        const particleFS = [
+          'precision highp float;',
+          'uniform float uTime;',
+          'uniform float uPass;',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vSpeed;',
+          'varying float vAlpha;',
+          'varying float vCrystal;',
+          '',
+          'void main() {',
+          '  if (vAlpha <= 0.002) discard;',
+          '  vec2 uv = gl_PointCoord - 0.5;',
+          '  if (uPass < 0.5) {',
+          '    if (vCrystal < 0.03) {',
+          '      gl_FragColor = vec4(vColor, 1.0);',
+          '      return;',
+          '    }',
+          '    float ang = (vSeed * 6.283185 + uTime * (0.45 + vSpeed * 0.55) * (vSeed > 0.5 ? 1.0 : -1.0)) * vCrystal;',
+          '    float c = cos(ang);',
+          '    float s = sin(ang);',
+          '    vec2 q = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);',
+          '    q.x *= mix(1.0, vAspect, vCrystal);',
+          '    float box = max(abs(q.x), abs(q.y));',
+          '    float diamond = abs(q.x) + abs(q.y);',
+          '    float crystal = mix(diamond, box * 1.25, 0.32);',
+          '    float shape = mix(box, crystal, vCrystal);',
+          '    float limit = mix(0.50, 0.44, vCrystal);',
+          '    if (shape > limit) discard;',
+          '    float facet = 1.0 + vCrystal * (-0.12 + 0.26 * (1.0 - smoothstep(0.0, 0.42, shape)) + 0.14 * sign(q.x + q.y * 0.5));',
+          '    gl_FragColor = vec4(vColor * facet, 1.0);',
+          '  } else {',
+          '    float r2 = dot(uv, uv) * 4.0;',
+          '    if (r2 > 1.0) discard;',
+          '    float falloff = exp(-r2 * 3.1) * (1.0 - r2);',
+          '    gl_FragColor = vec4(vColor, falloff * vAlpha);',
+          '  }',
+          '}'
+        ].join('\n');
+
+        const bgProg = createProgram(gl, bgVS, bgFS);
+        const photoProg = createProgram(gl, photoVS, photoFS);
+        const pProg = createProgram(gl, particleVS, particleFS);
+
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        const photoQuadBuf = gl.createBuffer();
+        const photoTex = gl.createTexture();
+        const tearTex = gl.createTexture();
+        const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+          || gl.getExtension('MOZ_texture_filter_anisotropic')
+          || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+        const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+
+        const buffers = {
+          aPhotoPos: gl.createBuffer(),
+          aPhotoCol: gl.createBuffer(),
+          aShard: gl.createBuffer(),
+          aTargetPos: gl.createBuffer(),
+          aTargetNrm: gl.createBuffer(),
+          aMeta: gl.createBuffer(),
+          aExtra: gl.createBuffer()
+        };
+
+        function uploadDataToGPU(dataObj) {
+          currentData = dataObj;
+          const entries = [
+            ['aPhotoPos', dataObj.aPhotoPos],
+            ['aPhotoCol', dataObj.aPhotoCol],
+            ['aShard', dataObj.aShard],
+            ['aTargetPos', dataObj.aTargetPos],
+            ['aTargetNrm', dataObj.aTargetNrm],
+            ['aMeta', dataObj.aMeta],
+            ['aExtra', dataObj.aExtra]
+          ];
+          for (let i = 0; i < entries.length; i++) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffers[entries[i][0]]);
+            gl.bufferData(gl.ARRAY_BUFFER, entries[i][1], gl.STATIC_DRAW);
+          }
+
+          const hw = dataObj.photoW * 0.5;
+          const hh = dataObj.photoH * 0.5;
+          const cy = dataObj.photoCenterY;
+          gl.bindBuffer(gl.ARRAY_BUFFER, photoQuadBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -hw, cy + hh, 0, 0,
+            -hw, cy - hh, 0, 1,
+             hw, cy + hh, 1, 0,
+             hw, cy - hh, 1, 1
+          ]), gl.STATIC_DRAW);
+
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+
+          gl.bindTexture(gl.TEXTURE_2D, photoTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.hdCanvas);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          if (anisoExt && maxAniso > 1) {
+            gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+          }
+
+          gl.bindTexture(gl.TEXTURE_2D, tearTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, dataObj.cols, dataObj.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.tearMask);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        }
+        uploadDataToGPU(currentData);
+
+        uploadImageHook = function (imgEl) {
+          const nextData = buildParticleDataFromImage(imgEl);
+          uploadDataToGPU(nextData);
+        };
+
+        const bgLoc = {
+          aQuad: gl.getAttribLocation(bgProg, 'aQuad'),
+          uTime: gl.getUniformLocation(bgProg, 'uTime'),
+          uMorph: gl.getUniformLocation(bgProg, 'uMorph'),
+          uAspect: gl.getUniformLocation(bgProg, 'uAspect'),
+          uNebulaTop: gl.getUniformLocation(bgProg, 'uNebulaTop'),
+          uNebulaBottom: gl.getUniformLocation(bgProg, 'uNebulaBottom')
+        };
+
+        const photoLoc = {
+          aPhotoQuad: gl.getAttribLocation(photoProg, 'aPhotoQuad'),
+          uView: gl.getUniformLocation(photoProg, 'uView'),
+          uProj: gl.getUniformLocation(photoProg, 'uProj'),
+          uTime: gl.getUniformLocation(photoProg, 'uTime'),
+          uMorph: gl.getUniformLocation(photoProg, 'uMorph'),
+          uGridSize: gl.getUniformLocation(photoProg, 'uGridSize'),
+          uCrackColor: gl.getUniformLocation(photoProg, 'uCrackColor'),
+          uPhotoTex: gl.getUniformLocation(photoProg, 'uPhotoTex'),
+          uTearTex: gl.getUniformLocation(photoProg, 'uTearTex')
+        };
+
+        const pLoc = {
+          aPhotoPos: gl.getAttribLocation(pProg, 'aPhotoPos'),
+          aPhotoCol: gl.getAttribLocation(pProg, 'aPhotoCol'),
+          aShard: gl.getAttribLocation(pProg, 'aShard'),
+          aTargetPos: gl.getAttribLocation(pProg, 'aTargetPos'),
+          aTargetNrm: gl.getAttribLocation(pProg, 'aTargetNrm'),
+          aMeta: gl.getAttribLocation(pProg, 'aMeta'),
+          aExtra: gl.getAttribLocation(pProg, 'aExtra'),
+          uView: gl.getUniformLocation(pProg, 'uView'),
+          uProj: gl.getUniformLocation(pProg, 'uProj'),
+          uTime: gl.getUniformLocation(pProg, 'uTime'),
+          uMorph: gl.getUniformLocation(pProg, 'uMorph'),
+          uScalePx: gl.getUniformLocation(pProg, 'uScalePx'),
+          uCellPx: gl.getUniformLocation(pProg, 'uCellPx'),
+          uPass: gl.getUniformLocation(pProg, 'uPass'),
+          uMaxPointSize: gl.getUniformLocation(pProg, 'uMaxPointSize'),
+          uPhotoMix: gl.getUniformLocation(pProg, 'uPhotoMix'),
+          uPointer: gl.getUniformLocation(pProg, 'uPointer'),
+          uHeartDeep: gl.getUniformLocation(pProg, 'uHeartDeep'),
+          uHeartMid: gl.getUniformLocation(pProg, 'uHeartMid'),
+          uHeartBright: gl.getUniformLocation(pProg, 'uHeartBright'),
+          uCrackColor: gl.getUniformLocation(pProg, 'uCrackColor'),
+          uFloorCenter: gl.getUniformLocation(pProg, 'uFloorCenter'),
+          uFloorMid: gl.getUniformLocation(pProg, 'uFloorMid'),
+          uFloorOuter: gl.getUniformLocation(pProg, 'uFloorOuter'),
+          uFloorShadow: gl.getUniformLocation(pProg, 'uFloorShadow')
+        };
+
+        const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+        const maxPointSize = range && range[1] ? Math.min(range[1], 64.0) : 32.0;
+
+        let width = 1;
+        let height = 1;
+        let dpr = 1;
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = Math.max(1, Math.floor(window.innerWidth * dpr));
+          height = Math.max(1, Math.floor(window.innerHeight * dpr));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          gl.viewport(0, 0, width, height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function bindAttr(buf, loc, size) {
+          if (loc < 0) return;
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        }
+
+        const fovRad = 42 * Math.PI / 180;
+        const projScaleFactor = 1.0 / (2.0 * Math.tan(fovRad * 0.5));
+
+        function tick(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+
+          if (!paused) {
+            animTime += dt;
+            if (seq.autoPlay) {
+              if (seq.holdTimer > 0) {
+                seq.holdTimer -= dt;
+              } else {
+                seq.targetMorph = 1.0;
+                seq.autoPlay = false;
+              }
+            }
+            const morphRate = seq.targetMorph > seq.morph ? 0.23 : 0.34;
+            if (seq.morph < seq.targetMorph) {
+              seq.morph = Math.min(seq.targetMorph, seq.morph + dt * morphRate);
+            } else if (seq.morph > seq.targetMorph) {
+              seq.morph = Math.max(seq.targetMorph, seq.morph - dt * morphRate);
+            }
+            updateShatterButton();
+
+            if (rec.active) {
+              rec.elapsed += dt;
+              const pct = Math.min(100, (rec.elapsed / rec.duration) * 100);
+              recTimerEl.textContent = rec.elapsed.toFixed(1).padStart(4, '0') + 's / ' + rec.duration.toFixed(1) + 's';
+              recBarFillEl.style.width = pct.toFixed(1) + '%';
+              if (rec.elapsed >= rec.duration) {
+                stopRecording();
+              }
+            }
+          }
+
+          if (!camera.dragging) {
+            camera.idleSeconds += dt;
+            if (seq.morph > 0.55 && camera.idleSeconds > 1.8) {
+              camera.targetYaw += dt * 0.095;
+            }
+          } else {
+            camera.idleSeconds = 0;
+          }
+
+          const smooth = 1.0 - Math.exp(-dt * 8.0);
+          camera.yaw += (camera.targetYaw - camera.yaw) * smooth;
+          camera.pitch += (camera.targetPitch - camera.pitch) * smooth;
+          camera.zoom += (camera.targetZoom - camera.zoom) * smooth;
+
+          pointer.targetStrength *= Math.exp(-dt * 2.4);
+          pointer.strength += (pointer.targetStrength - pointer.strength) * smooth;
+
+          const aspect = width / height;
+          const portraitAdjust = aspect < 1.0 ? Math.min(1.85, 1.08 / Math.max(0.45, aspect)) : 1.0;
+          const camDist = 5.75 * portraitAdjust / camera.zoom;
+
+          const proj = buildPerspective(fovRad, aspect, 0.1, 40.0);
+          const view = buildViewMatrix(camera.yaw, camera.pitch, camDist);
+          const mode = FUSION_MODES[modeIndex];
+
+          gl.clearColor(0.016, 0.012, 0.028, 1.0);
+          gl.clearDepth(1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          // Pass 0: Deep studio backdrop & nebula glow
+          gl.disable(gl.DEPTH_TEST);
+          gl.depthMask(false);
+          gl.disable(gl.BLEND);
+          gl.useProgram(bgProg);
+          bindAttr(quadBuf, bgLoc.aQuad, 2);
+          gl.uniform1f(bgLoc.uTime, animTime);
+          gl.uniform1f(bgLoc.uMorph, seq.morph);
+          gl.uniform1f(bgLoc.uAspect, aspect);
+          gl.uniform3fv(bgLoc.uNebulaTop, mode.nebulaTop);
+          gl.uniform3fv(bgLoc.uNebulaBottom, mode.nebulaBottom);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          // Pass 0.5: HD 3D Floating Photo Quad
+          if (seq.morph < 0.72) {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            gl.useProgram(photoProg);
+            bindAttr(photoQuadBuf, photoLoc.aPhotoQuad, 4);
+            gl.uniformMatrix4fv(photoLoc.uView, false, view);
+            gl.uniformMatrix4fv(photoLoc.uProj, false, proj);
+            gl.uniform1f(photoLoc.uTime, animTime);
+            gl.uniform1f(photoLoc.uMorph, seq.morph);
+            gl.uniform2f(photoLoc.uGridSize, currentData.cols, currentData.rows);
+            gl.uniform3fv(photoLoc.uCrackColor, mode.crackColor);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, photoTex);
+            gl.uniform1i(photoLoc.uPhotoTex, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, tearTex);
+            gl.uniform1i(photoLoc.uTearTex, 1);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+
+          // Particle program
+          gl.useProgram(pProg);
+          bindAttr(buffers.aPhotoPos, pLoc.aPhotoPos, 3);
+          bindAttr(buffers.aPhotoCol, pLoc.aPhotoCol, 3);
+          bindAttr(buffers.aShard, pLoc.aShard, 4);
+          bindAttr(buffers.aTargetPos, pLoc.aTargetPos, 3);
+          bindAttr(buffers.aTargetNrm, pLoc.aTargetNrm, 3);
+          bindAttr(buffers.aMeta, pLoc.aMeta, 4);
+          bindAttr(buffers.aExtra, pLoc.aExtra, 4);
+
+          gl.uniformMatrix4fv(pLoc.uView, false, view);
+          gl.uniformMatrix4fv(pLoc.uProj, false, proj);
+          gl.uniform1f(pLoc.uTime, animTime);
+          gl.uniform1f(pLoc.uMorph, seq.morph);
+          gl.uniform1f(pLoc.uScalePx, height * 0.0128 * (aspect < 1.0 ? 0.92 : 1.0));
+          gl.uniform1f(pLoc.uCellPx, currentData.cellWorld * height * projScaleFactor);
+          gl.uniform1f(pLoc.uMaxPointSize, maxPointSize);
+          gl.uniform1f(pLoc.uPhotoMix, mode.photoMix);
+          gl.uniform3f(pLoc.uPointer, pointer.x, pointer.z, pointer.strength);
+
+          gl.uniform3fv(pLoc.uHeartDeep, mode.heartDeep);
+          gl.uniform3fv(pLoc.uHeartMid, mode.heartMid);
+          gl.uniform3fv(pLoc.uHeartBright, mode.heartBright);
+          gl.uniform3fv(pLoc.uCrackColor, mode.crackColor);
+          gl.uniform3fv(pLoc.uFloorCenter, mode.floorCenter);
+          gl.uniform3fv(pLoc.uFloorMid, mode.floorMid);
+          gl.uniform3fv(pLoc.uFloorOuter, mode.floorOuter);
+          gl.uniform3fv(pLoc.uFloorShadow, mode.floorShadow);
+
+          // Pass 1: Crisp opaque crystal flakes
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          gl.uniform1f(pLoc.uPass, 0.0);
+          gl.drawArrays(gl.POINTS, 0, currentData.count);
+
+          // Pass 2: Soft additive bloom sprites
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.uniform1f(pLoc.uPass, 1.0);
+          gl.drawArrays(gl.POINTS, 0, currentData.count);
+          gl.depthMask(true);
+
+          requestAnimationFrame(tick);
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      function runCanvas2DFallback() {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        let w = 1;
+        let h = 1;
+        let dpr = 1;
+
+        function resize2D() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          w = Math.max(1, Math.floor(window.innerWidth * dpr));
+          h = Math.max(1, Math.floor(window.innerHeight * dpr));
+          canvas.width = w;
+          canvas.height = h;
+        }
+        window.addEventListener('resize', resize2D);
+        resize2D();
+
+        uploadImageHook = function (imgEl) {
+          currentData = buildParticleDataFromImage(imgEl);
+        };
+
+        function tick2D(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+          if (!paused) {
+            animTime += dt;
+            if (seq.autoPlay) {
+              if (seq.holdTimer > 0) seq.holdTimer -= dt;
+              else { seq.targetMorph = 1.0; seq.autoPlay = false; }
+            }
+            seq.morph += (seq.targetMorph - seq.morph) * Math.min(1, dt * 1.4);
+            if (rec.active) {
+              rec.elapsed += dt;
+              if (rec.elapsed >= rec.duration) stopRecording();
+            }
+          }
+
+          ctx.fillStyle = '#06050a';
+          ctx.fillRect(0, 0, w, h);
+
+          const scale = Math.min(w, h) * 0.22 * camera.zoom;
+          const cx = w * 0.5;
+          const cy = h * 0.48;
+          const m = seq.morph;
+
+          for (let i = 0; i < currentData.count; i += 6) {
+            const i3 = i * 3;
+            const px = currentData.aPhotoPos[i3] * (1 - m) + currentData.aTargetPos[i3] * m;
+            const py = currentData.aPhotoPos[i3 + 1] * (1 - m) + currentData.aTargetPos[i3 + 1] * m;
+            const r = Math.round(currentData.aPhotoCol[i3] * 255);
+            const g = Math.round(currentData.aPhotoCol[i3 + 1] * 255);
+            const b = Math.round(currentData.aPhotoCol[i3 + 2] * 255);
+            ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+            ctx.fillRect(cx + px * scale, cy - py * scale, 2.5 * dpr, 2.5 * dpr);
+          }
+          requestAnimationFrame(tick2D);
+        }
+        requestAnimationFrame(tick2D);
+      }
+
+      // -----------------------------------------------------------------------
+      // Video Recording & Export Pipeline (Pure Canvas Stream -> MP4 / WebM)
+      // -----------------------------------------------------------------------
+      function pickRecorderMime() {
+        if (typeof window.MediaRecorder === 'undefined') return null;
+        const candidates = [
+          { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mime: 'video/mp4;codecs=h264', ext: 'mp4' },
+          { mime: 'video/mp4', ext: 'mp4' },
+          { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+          { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+          { mime: 'video/webm', ext: 'webm' }
+        ];
+        if (typeof MediaRecorder.isTypeSupported !== 'function') {
+          return { mime: '', ext: 'webm' };
+        }
+        for (let i = 0; i < candidates.length; i++) {
+          if (MediaRecorder.isTypeSupported(candidates[i].mime)) {
+            return candidates[i];
+          }
+        }
+        return { mime: '', ext: 'webm' };
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          document.body.removeChild(a);
+        }, 200);
+      }
+
+      function startRecording() {
+        if (typeof canvas.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
+          showToast('当前浏览器不支持视频录制导出，建议使用桌面 Chrome / Edge / Safari');
+          return;
+        }
+        const chosen = pickRecorderMime();
+        if (!chosen) {
+          showToast('当前浏览器不支持 MediaRecorder 视频编码');
+          return;
+        }
+
+        // Close modal if open
+        exportModal.classList.remove('visible');
+        exportVideo.pause();
+
+        // Reset choreography so the video captures the full Photo -> HeartWave transformation
+        resetToPhoto(true);
+        seq.holdTimer = 1.5;
+
+        try {
+          const stream = canvas.captureStream(60);
+          const opts = { videoBitsPerSecond: 10000000 };
+          if (chosen.mime) opts.mimeType = chosen.mime;
+
+          let recorder;
+          try {
+            recorder = new MediaRecorder(stream, opts);
+          } catch (_) {
+            recorder = new MediaRecorder(stream);
+          }
+
+          rec.active = true;
+          rec.elapsed = 0;
+          rec.chunks = [];
+          rec.stream = stream;
+          rec.recorder = recorder;
+          rec.mimeType = recorder.mimeType || chosen.mime || 'video/webm';
+          rec.ext = rec.mimeType.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+
+          recorder.ondataavailable = function (e) {
+            if (e.data && e.data.size > 0) {
+              rec.chunks.push(e.data);
+            }
+          };
+
+          recorder.onstop = function () {
+            if (rec.stream) {
+              const tracks = rec.stream.getTracks();
+              for (let i = 0; i < tracks.length; i++) tracks[i].stop();
+              rec.stream = null;
+            }
+
+            if (rec.chunks.length === 0) {
+              showToast('未捕获到视频帧，请重试');
+              return;
+            }
+
+            const blob = new Blob(rec.chunks, { type: rec.mimeType });
+            if (rec.objectUrl) {
+              URL.revokeObjectURL(rec.objectUrl);
+            }
+            rec.objectUrl = URL.createObjectURL(blob);
+
+            const now = new Date();
+            const pad = function (n) { return String(n).padStart(2, '0'); };
+            rec.filename = 'heartwave-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+              + '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.' + rec.ext;
+
+            const sizeMB = (blob.size / (1024 * 1024));
+            const sizeLabel = sizeMB >= 1 ? sizeMB.toFixed(2) + ' MB' : Math.max(1, Math.round(blob.size / 1024)) + ' KB';
+            exportMeta.textContent = rec.ext.toUpperCase() + ' · ' + sizeLabel;
+
+            exportVideo.src = rec.objectUrl;
+            exportModal.classList.add('visible');
+            triggerDownload(rec.objectUrl, rec.filename);
+          };
+
+          recorder.start(200);
+          btnRecord.classList.add('recording');
+          btnRecord.classList.remove('primary');
+          recordLabel.textContent = '停止并导出';
+          recStatusEl.classList.add('visible');
+          controlsEl.classList.remove('idle');
+        } catch (err) {
+          rec.active = false;
+          showToast('视频录制启动失败：' + (err && err.message ? err.message : '未知错误'));
+        }
+      }
+
+      function stopRecording() {
+        if (!rec.active) return;
+        rec.active = false;
+        btnRecord.classList.remove('recording');
+        btnRecord.classList.add('primary');
+        recordLabel.textContent = '录制视频';
+        recStatusEl.classList.remove('visible');
+        bumpIdle();
+
+        if (rec.recorder && rec.recorder.state !== 'inactive') {
+          try {
+            rec.recorder.stop();
+          } catch (_) {}
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Image Loading & Controls
+      // -----------------------------------------------------------------------
+      function loadUserImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            if (uploadImageHook) {
+              uploadImageHook(img);
+            }
+            resetToPhoto(true);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function resetToPhoto(autoPlay) {
+        bumpIdle();
+        seq.morph = 0.0;
+        seq.targetMorph = 0.0;
+        seq.holdTimer = 1.85;
+        seq.autoPlay = Boolean(autoPlay);
+        camera.yaw = 0.08;
+        camera.pitch = 0.055;
+        camera.zoom = 1.0;
+        camera.targetYaw = 0.08;
+        camera.targetPitch = 0.055;
+        camera.targetZoom = 1.0;
+        if (paused) {
+          paused = false;
+          btnPause.textContent = '暂停';
+        }
+        updateShatterButton();
+      }
+
+      function toggleShatter() {
+        bumpIdle();
+        seq.autoPlay = false;
+        seq.holdTimer = 0;
+        if (seq.targetMorph > 0.5 || seq.morph > 0.5) {
+          seq.targetMorph = 0.0;
+        } else {
+          seq.targetMorph = 1.0;
+        }
+        if (paused) {
+          paused = false;
+          btnPause.textContent = '暂停';
+        }
+        updateShatterButton();
+      }
+
+      function cycleMode() {
+        bumpIdle();
+        modeIndex = (modeIndex + 1) % FUSION_MODES.length;
+        btnMode.setAttribute('data-mode', String(modeIndex));
+        modeLabel.textContent = FUSION_MODES[modeIndex].name;
+      }
+
+      function togglePause() {
+        bumpIdle();
+        paused = !paused;
+        btnPause.textContent = paused ? '继续' : '暂停';
+      }
+
+      btnUpload.addEventListener('click', function () {
+        bumpIdle();
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) {
+          loadUserImageFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      btnRecord.addEventListener('click', function () {
+        if (rec.active) {
+          stopRecording();
+        } else {
+          startRecording();
+        }
+      });
+
+      btnShatter.addEventListener('click', toggleShatter);
+      btnReplay.addEventListener('click', function () { resetToPhoto(true); });
+      btnMode.addEventListener('click', cycleMode);
+      btnPause.addEventListener('click', togglePause);
+
+      btnCloseModal.addEventListener('click', function () {
+        exportModal.classList.remove('visible');
+        exportVideo.pause();
+      });
+
+      btnDownloadVideo.addEventListener('click', function () {
+        if (rec.objectUrl) {
+          triggerDownload(rec.objectUrl, rec.filename);
+        }
+      });
+
+      exportModal.addEventListener('click', function (e) {
+        if (e.target === exportModal) {
+          exportModal.classList.remove('visible');
+          exportVideo.pause();
+        }
+      });
+
+      let dragCounter = 0;
+      window.addEventListener('dragenter', function (e) {
+        e.preventDefault();
+        dragCounter++;
+        dropOverlay.classList.add('visible');
+      });
+      window.addEventListener('dragover', function (e) {
+        e.preventDefault();
+      });
+      window.addEventListener('dragleave', function (e) {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) dropOverlay.classList.remove('visible');
+      });
+      window.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.remove('visible');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadUserImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      function updatePointerFromEvent(clientX, clientY) {
+        const nx = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        const ny = (clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+        pointer.x = nx * 2.4;
+        pointer.z = ny * 2.0;
+        pointer.targetStrength = 1.0;
+      }
+
+      canvas.addEventListener('pointerdown', function (e) {
+        bumpIdle();
+        camera.dragging = true;
+        camera.moved = false;
+        camera.downX = e.clientX;
+        camera.downY = e.clientY;
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        updatePointerFromEvent(e.clientX, e.clientY);
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      window.addEventListener('pointermove', function (e) {
+        bumpIdle();
+        updatePointerFromEvent(e.clientX, e.clientY);
+        if (!camera.dragging) return;
+        const dx = e.clientX - camera.lastX;
+        const dy = e.clientY - camera.lastY;
+        if (Math.hypot(e.clientX - camera.downX, e.clientY - camera.downY) > 5) {
+          camera.moved = true;
+        }
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        camera.targetYaw += dx * 0.0065;
+        camera.targetPitch = Math.max(-0.48, Math.min(0.78, camera.targetPitch + dy * 0.0055));
+      });
+
+      window.addEventListener('pointerup', function () {
+        if (camera.dragging && !camera.moved && seq.morph < 0.35) {
+          seq.autoPlay = false;
+          seq.holdTimer = 0;
+          seq.targetMorph = 1.0;
+          updateShatterButton();
+        }
+        camera.dragging = false;
+      });
+      window.addEventListener('pointercancel', function () {
+        camera.dragging = false;
+      });
+
+      canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        bumpIdle();
+        camera.targetZoom = Math.max(0.62, Math.min(1.85, camera.targetZoom - e.deltaY * 0.0008));
+      }, { passive: false });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyR') {
+          resetToPhoto(true);
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        } else if (e.code === 'KeyH') {
+          controlsEl.classList.toggle('hidden');
+        }
+      });
+
+      if (gl) {
+        try {
+          runWebGL();
+        } catch (err) {
+          console.error('WebGL initialization failed, falling back to 2D:', err);
+          runCanvas2DFallback();
+        }
+      } else {
+        runCanvas2DFallback();
+      }
+    })();
+  </script>
+</body>
+</html>

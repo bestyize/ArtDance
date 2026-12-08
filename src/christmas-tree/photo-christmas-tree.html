@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>照片撕碎成树 · 极光冰晶圣诞树</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040814;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .stage-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #gl-stage {
+      z-index: 1;
+    }
+
+    #fx-overlay {
+      z-index: 2;
+      cursor: grab;
+    }
+
+    #fx-overlay:active {
+      cursor: grabbing;
+    }
+
+    .hint-pill {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(10, 18, 34, 0.56);
+      border: 1px solid rgba(186, 224, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(236, 246, 255, 0.88);
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      white-space: nowrap;
+    }
+
+    .hint-pill.fade-out {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px);
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 24px;
+      border: 2px dashed rgba(140, 220, 255, 0.72);
+      background: rgba(8, 14, 28, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #eaf6ff;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .drop-overlay.visible {
+      opacity: 1;
+    }
+
+    .controls {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(10, 18, 34, 0.58);
+      border: 1px solid rgba(186, 224, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: opacity 0.45s ease, transform 0.35s ease;
+    }
+
+    .controls.idle {
+      opacity: 0.36;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      outline: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(236, 246, 255, 0.92);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(120, 200, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.primary {
+      background: rgba(96, 198, 240, 0.24);
+      border: 1px solid rgba(164, 228, 255, 0.32);
+      color: #f0f9ff;
+    }
+
+    .ctrl-btn.primary:hover {
+      background: rgba(96, 198, 240, 0.38);
+    }
+
+    .ctrl-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f4fbff, #54e8b4 55%, #b264f0);
+      box-shadow: 0 0 8px rgba(100, 232, 204, 0.7);
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn[data-mode="1"] .ctrl-swatch {
+      background: linear-gradient(135deg, #fff6e5, #ff96b8 45%, #5ad2ff);
+      box-shadow: 0 0 8px rgba(130, 210, 255, 0.7);
+    }
+
+    .ctrl-btn[data-mode="2"] .ctrl-swatch {
+      background: linear-gradient(135deg, #fff6db, #f4b858 55%, #d64e5a);
+      box-shadow: 0 0 8px rgba(244, 184, 88, 0.7);
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      .controls {
+        right: 12px;
+        left: 12px;
+        bottom: 12px;
+        border-radius: 18px;
+        justify-content: center;
+        padding: 6px;
+        gap: 5px;
+      }
+
+      .ctrl-btn {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+
+      .hint-pill {
+        top: 12px;
+        font-size: 11px;
+        padding: 6px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap">
+    <canvas id="gl-stage" aria-hidden="true"></canvas>
+    <canvas id="fx-overlay" aria-label="照片撕碎合成 3D 圣诞树"></canvas>
+  </div>
+
+  <div class="hint-pill" id="hint-pill">点击照片撕碎成树 · 支持「选择照片」或直接拖入图片</div>
+  <div class="drop-overlay" id="drop-overlay">松开鼠标，将照片撕碎凝成极光圣诞树</div>
+
+  <input id="file-input" type="file" accept="image/*" />
+
+  <div class="controls" id="controls" role="toolbar" aria-label="动画控制">
+    <button class="ctrl-btn" id="btn-upload" type="button" title="选择本地照片">选择照片</button>
+    <button class="ctrl-btn primary" id="btn-shatter" type="button" title="切换撕碎成树或还原照片">撕碎成树</button>
+    <button class="ctrl-btn" id="btn-replay" type="button" title="从完整照片重新播放 (R)">重播</button>
+    <button class="ctrl-btn" id="btn-mode" type="button" data-mode="0" title="切换色彩融合模式">
+      <span class="ctrl-swatch" aria-hidden="true"></span>
+      <span id="mode-label">柔融冰银</span>
+    </button>
+    <button class="ctrl-btn" id="btn-pause" type="button" title="暂停或继续 (Space)">暂停</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const glCanvas = document.getElementById('gl-stage');
+      const fxCanvas = document.getElementById('fx-overlay');
+      const fxCtx = fxCanvas.getContext('2d');
+      const controlsEl = document.getElementById('controls');
+      const hintEl = document.getElementById('hint-pill');
+      const dropOverlay = document.getElementById('drop-overlay');
+      const fileInput = document.getElementById('file-input');
+      const btnUpload = document.getElementById('btn-upload');
+      const btnShatter = document.getElementById('btn-shatter');
+      const btnReplay = document.getElementById('btn-replay');
+      const btnMode = document.getElementById('btn-mode');
+      const modeLabel = document.getElementById('mode-label');
+      const btnPause = document.getElementById('btn-pause');
+
+      const FUSION_MODES = [
+        {
+          name: '柔融冰银',
+          photoMix: 0.24,
+          skyTop: [0.016, 0.031, 0.078],
+          skyHorizon: [0.090, 0.155, 0.278],
+          auroraA: [0.16, 0.86, 0.56],
+          auroraB: [0.74, 0.28, 0.90],
+          treeDeep: [0.038, 0.075, 0.165],
+          treeMid: [0.46, 0.64, 0.84],
+          treeBright: [0.95, 0.98, 1.0],
+          ringColor: [0.78, 0.89, 1.0],
+          crackColor: [0.92, 0.97, 1.0],
+          ribbonCore: '#ffffff',
+          ribbonGlow: 'rgba(175, 224, 255, 0.92)',
+          starLight: '#f6fbff',
+          starDark: '#7c96b8',
+          bellColor: '#f2ca74',
+          textColor: '#eaf4ff'
+        },
+        {
+          name: '原图星彩',
+          photoMix: 0.86,
+          skyTop: [0.016, 0.031, 0.078],
+          skyHorizon: [0.090, 0.155, 0.278],
+          auroraA: [0.16, 0.86, 0.56],
+          auroraB: [0.74, 0.28, 0.90],
+          treeDeep: [0.045, 0.085, 0.180],
+          treeMid: [0.55, 0.72, 0.90],
+          treeBright: [1.0, 0.98, 1.0],
+          ringColor: [0.82, 0.91, 1.0],
+          crackColor: [0.96, 0.98, 1.0],
+          ribbonCore: '#ffffff',
+          ribbonGlow: 'rgba(195, 232, 255, 0.92)',
+          starLight: '#ffffff',
+          starDark: '#8aa4c4',
+          bellColor: '#f4ce78',
+          textColor: '#f0f7ff'
+        },
+        {
+          name: '暖金圣诞',
+          photoMix: 0.22,
+          skyTop: [0.030, 0.025, 0.065],
+          skyHorizon: [0.115, 0.092, 0.180],
+          auroraA: [0.95, 0.72, 0.30],
+          auroraB: [0.88, 0.36, 0.45],
+          treeDeep: [0.070, 0.145, 0.110],
+          treeMid: [0.34, 0.72, 0.52],
+          treeBright: [1.0, 0.94, 0.74],
+          ringColor: [1.0, 0.86, 0.58],
+          crackColor: [1.0, 0.92, 0.76],
+          ribbonCore: '#fff9e6',
+          ribbonGlow: 'rgba(255, 206, 118, 0.92)',
+          starLight: '#fff8df',
+          starDark: '#c9943d',
+          bellColor: '#ffd97a',
+          textColor: '#fff3d8'
+        }
+      ];
+
+      let modeIndex = 0;
+      let paused = false;
+      let animTime = 0;
+      let lastFrameMs = performance.now();
+      let idleTimer = 0;
+
+      // Morph choreography: 0.0 = intact HD floating photo, 1.0 = frosted 3D Christmas tree
+      const seq = {
+        morph: 0.0,
+        targetMorph: 0.0,
+        holdTimer: 1.85,
+        autoPlay: true
+      };
+
+      const camera = {
+        yaw: 0.0,
+        pitch: 0.0,
+        targetYaw: 0.0,
+        targetPitch: 0.0,
+        zoom: 1.0,
+        targetZoom: 1.0,
+        dragging: false,
+        moved: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0,
+        idleSeconds: 0
+      };
+
+      function bumpIdle() {
+        controlsEl.classList.remove('idle');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () {
+          controlsEl.classList.add('idle');
+        }, 3200);
+      }
+      bumpIdle();
+
+      setTimeout(function () {
+        hintEl.classList.add('fade-out');
+      }, 4800);
+
+      function updateShatterButton() {
+        const towardTree = seq.targetMorph > 0.5 || (seq.autoPlay && seq.morph < 0.5);
+        btnShatter.textContent = (towardTree && seq.targetMorph > 0.5) || seq.morph > 0.5 ? '还原照片' : '撕碎成树';
+        if (seq.targetMorph < 0.5 && seq.morph <= 0.5) {
+          btnShatter.textContent = '撕碎成树';
+        }
+      }
+
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function clamp01(v) {
+        return v < 0 ? 0 : (v > 1 ? 1 : v);
+      }
+
+      function smoothstep(e0, e1, x) {
+        const t = clamp01((x - e0) / (e1 - e0));
+        return t * t * (3 - 2 * t);
+      }
+
+      // -----------------------------------------------------------------------
+      // Built-in Default Winter Aurora & Cozy Alpine Cabin Photograph (1024x1280)
+      // -----------------------------------------------------------------------
+      function createDefaultArtwork() {
+        const w = 1024;
+        const h = 1280;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const c = off.getContext('2d');
+        c.save();
+        c.scale(1.6, 1.6);
+        const lw = 640;
+        const lh = 800;
+
+        // Arctic twilight sky
+        const sky = c.createLinearGradient(0, 0, 0, lh * 0.68);
+        sky.addColorStop(0.0, '#071028');
+        sky.addColorStop(0.45, '#11254a');
+        sky.addColorStop(0.82, '#22456e');
+        sky.addColorStop(1.0, '#3e6d8f');
+        c.fillStyle = sky;
+        c.fillRect(0, 0, lw, lh);
+
+        // Painted emerald & violet aurora ribbon
+        const aur = c.createLinearGradient(lw * 0.1, lh * 0.12, lw * 0.9, lh * 0.42);
+        aur.addColorStop(0.0, 'rgba(60, 235, 175, 0.0)');
+        aur.addColorStop(0.32, 'rgba(60, 235, 175, 0.48)');
+        aur.addColorStop(0.65, 'rgba(130, 185, 255, 0.42)');
+        aur.addColorStop(0.95, 'rgba(195, 95, 235, 0.38)');
+        c.fillStyle = aur;
+        c.beginPath();
+        c.moveTo(0, lh * 0.28);
+        c.bezierCurveTo(lw * 0.25, lh * 0.10, lw * 0.55, lh * 0.36, lw, lh * 0.14);
+        c.lineTo(lw, lh * 0.34);
+        c.bezierCurveTo(lw * 0.62, lh * 0.46, lw * 0.30, lh * 0.22, 0, lh * 0.40);
+        c.closePath();
+        c.fill();
+
+        // Stars
+        const rng = createRng(2412);
+        for (let i = 0; i < 120; i++) {
+          const sx = rng() * lw;
+          const sy = rng() * lh * 0.52;
+          c.fillStyle = 'rgba(240, 248, 255, ' + (0.3 + rng() * 0.7) + ')';
+          c.beginPath();
+          c.arc(sx, sy, 0.7 + rng() * 1.4, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Snowy alpine mountains
+        c.fillStyle = '#182b47';
+        c.beginPath();
+        c.moveTo(0, lh * 0.62);
+        c.lineTo(lw * 0.22, lh * 0.42);
+        c.lineTo(lw * 0.44, lh * 0.56);
+        c.lineTo(lw * 0.72, lh * 0.38);
+        c.lineTo(lw, lh * 0.58);
+        c.lineTo(lw, lh * 0.70);
+        c.lineTo(0, lh * 0.70);
+        c.closePath();
+        c.fill();
+
+        // Lit snow slopes
+        c.fillStyle = '#88b4d8';
+        c.beginPath();
+        c.moveTo(lw * 0.72, lh * 0.38);
+        c.lineTo(lw * 0.85, lh * 0.55);
+        c.lineTo(lw * 0.75, lh * 0.57);
+        c.closePath();
+        c.fill();
+        c.beginPath();
+        c.moveTo(lw * 0.22, lh * 0.42);
+        c.lineTo(lw * 0.33, lh * 0.54);
+        c.lineTo(lw * 0.24, lh * 0.56);
+        c.closePath();
+        c.fill();
+
+        // Frozen mirror lake
+        const lake = c.createLinearGradient(0, lh * 0.62, 0, lh);
+        lake.addColorStop(0.0, '#1e395c');
+        lake.addColorStop(0.5, '#10223d');
+        lake.addColorStop(1.0, '#091224');
+        c.fillStyle = lake;
+        c.fillRect(0, lh * 0.62, lw, lh * 0.38);
+
+        // Snow bank & cozy glowing wooden cabin
+        c.fillStyle = '#d4e8fa';
+        c.beginPath();
+        c.moveTo(0, lh * 0.68);
+        c.quadraticCurveTo(lw * 0.28, lh * 0.61, lw * 0.62, lh * 0.66);
+        c.lineTo(lw * 0.62, lh * 0.72);
+        c.lineTo(0, lh * 0.72);
+        c.closePath();
+        c.fill();
+
+        // Pine trees beside cabin
+        function drawPine(px, py, scale) {
+          c.fillStyle = '#0f2238';
+          for (let tier = 0; tier < 3; tier++) {
+            const topY = py - (65 - tier * 15) * scale;
+            const botY = py - (26 - tier * 13) * scale;
+            const halfW = (18 + tier * 7) * scale;
+            c.beginPath();
+            c.moveTo(px, topY);
+            c.lineTo(px + halfW, botY);
+            c.lineTo(px - halfW, botY);
+            c.closePath();
+            c.fill();
+          }
+        }
+        drawPine(lw * 0.14, lh * 0.65, 1.35);
+        drawPine(lw * 0.23, lh * 0.64, 1.05);
+        drawPine(lw * 0.52, lh * 0.66, 1.15);
+
+        // Warm cabin silhouette + glowing amber windows + water reflection
+        const cx = lw * 0.38;
+        const cy = lh * 0.63;
+        c.fillStyle = '#1b1826';
+        c.fillRect(cx - 38, cy - 34, 76, 40);
+        c.beginPath();
+        c.moveTo(cx - 48, cy - 32);
+        c.lineTo(cx, cy - 66);
+        c.lineTo(cx + 48, cy - 32);
+        c.closePath();
+        c.fill();
+
+        const winGlow = c.createRadialGradient(cx, cy - 15, 4, cx, cy - 15, 78);
+        winGlow.addColorStop(0.0, 'rgba(255, 224, 130, 0.95)');
+        winGlow.addColorStop(0.45, 'rgba(255, 168, 76, 0.32)');
+        winGlow.addColorStop(1.0, 'rgba(255, 140, 60, 0)');
+        c.fillStyle = winGlow;
+        c.fillRect(cx - 90, cy - 90, 180, 160);
+
+        c.fillStyle = '#ffe596';
+        c.fillRect(cx - 22, cy - 24, 16, 18);
+        c.fillRect(cx + 6, cy - 24, 16, 18);
+
+        // Shimmering cabin & aurora reflections on ice
+        for (let i = 0; i < 48; i++) {
+          const ry = lh * 0.68 + rng() * lh * 0.28;
+          const rw = 16 + rng() * 75;
+          const rx = cx + (rng() - 0.5) * 80 - rw * 0.5;
+          c.fillStyle = rng() > 0.45 ? 'rgba(255, 214, 132, 0.32)' : 'rgba(130, 232, 200, 0.24)';
+          c.fillRect(rx, ry, rw, 2 + rng() * 2.2);
+        }
+
+        // Falling snow specks
+        for (let i = 0; i < 95; i++) {
+          c.fillStyle = 'rgba(244, 250, 255, ' + (0.35 + rng() * 0.55) + ')';
+          c.beginPath();
+          c.arc(rng() * lw, rng() * lh, 1.0 + rng() * 2.2, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Crisp luminous photo frame border
+        c.strokeStyle = 'rgba(232, 245, 255, 0.86)';
+        c.lineWidth = 6;
+        c.strokeRect(3, 3, lw - 6, lh - 6);
+        c.restore();
+
+        return off;
+      }
+
+      // -----------------------------------------------------------------------
+      // Shared Christmas Tree Geometry & Spiral Garland Trajectory
+      // -----------------------------------------------------------------------
+      const TREE_Y_BASE = -1.18;
+      const TREE_Y_TOP = 1.72;
+      const TREE_HEIGHT = TREE_Y_TOP - TREE_Y_BASE;
+      const TREE_RADIUS = 1.38;
+      const SPIRAL_TURNS = 6.5;
+      const TOTAL_SPIRAL_RAD = (SPIRAL_TURNS + 0.85) * Math.PI * 2;
+
+      function getSpiralPoint(u) {
+        const uu = clamp01(u);
+        const uSmooth = uu * uu * (3.0 - 2.0 * uu);
+        const uAng = 0.65 * uu + 0.35 * uSmooth;
+        const theta = -0.35 * Math.PI + uAng * TOTAL_SPIRAL_RAD;
+
+        const climbRaw = clamp01((uu - 0.14) / 0.86);
+        const climbSmooth = climbRaw * climbRaw * (3.0 - 2.0 * climbRaw);
+        const h = 0.45 * climbRaw + 0.55 * climbSmooth;
+
+        const openR = smoothstep(0.0, 0.19, uu);
+        const apexClose = 1.0 - smoothstep(0.92, 1.0, uu);
+        const r = (TREE_RADIUS * (1.0 - Math.pow(h, 0.94) * 0.95) + 0.04) * openR * apexClose;
+
+        const hover = Math.sin(clamp01(uu / 0.20) * Math.PI) * 0.06 * (1.0 - smoothstep(0.16, 0.28, uu));
+        const apexLift = smoothstep(0.88, 1.0, uu) * 0.08;
+        const y = TREE_Y_BASE + h * TREE_HEIGHT + hover + apexLift;
+
+        return {
+          x: Math.cos(theta) * r,
+          y: y,
+          z: Math.sin(theta) * r,
+          h: h,
+          r: r,
+          theta: theta
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Ornaments Layout (Fades in as tree forms)
+      // -----------------------------------------------------------------------
+      const ORNAMENTS = (function () {
+        const rng = createRng(99412);
+        const bells = [];
+        const bellHeights = [0.22, 0.36, 0.48, 0.58, 0.69, 0.78, 0.86];
+        const bellAngles = [2.45, 0.72, 3.82, 1.38, 2.75, 0.55, 1.85];
+        for (let i = 0; i < bellHeights.length; i++) {
+          const h = bellHeights[i];
+          const r = TREE_RADIUS * (1.0 - Math.pow(h, 0.94) * 0.955) * 0.94;
+          const ang = bellAngles[i];
+          bells.push({
+            x: Math.cos(ang) * r,
+            y: TREE_Y_BASE + h * TREE_HEIGHT,
+            z: Math.sin(ang) * r,
+            scale: 0.92 + (1.0 - h) * 0.35,
+            phase: rng() * 6.28
+          });
+        }
+
+        const baubles = [];
+        const baubleColors = ['#e04f5f', '#f4c056', '#56c284', '#e8f1ff'];
+        for (let i = 0; i < 16; i++) {
+          const h = 0.14 + (i / 15) * 0.74;
+          const r = TREE_RADIUS * (1.0 - Math.pow(h, 0.94) * 0.955) * (0.82 + rng() * 0.16);
+          const ang = i * 2.39996 + 0.4;
+          baubles.push({
+            x: Math.cos(ang) * r,
+            y: TREE_Y_BASE + h * TREE_HEIGHT,
+            z: Math.sin(ang) * r,
+            color: baubleColors[i % baubleColors.length],
+            radius: 4.5 + rng() * 2.8,
+            phase: rng() * 6.28
+          });
+        }
+
+        const flakes = [];
+        for (let i = 0; i < 11; i++) {
+          const h = 0.18 + (i / 10) * 0.68;
+          const r = TREE_RADIUS * (1.0 - Math.pow(h, 0.94) * 0.955) * 0.96;
+          const ang = i * 1.9 + 1.1;
+          flakes.push({
+            x: Math.cos(ang) * r,
+            y: TREE_Y_BASE + h * TREE_HEIGHT,
+            z: Math.sin(ang) * r,
+            size: 10 + rng() * 7,
+            phase: rng() * 6.28
+          });
+        }
+
+        return { bells: bells, baubles: baubles, flakes: flakes };
+      })();
+
+      // -----------------------------------------------------------------------
+      // Build Destination Christmas Tree + Ice Rings + Snow Pool
+      // -----------------------------------------------------------------------
+      function buildTreeDestinationPool(totalCount, rng) {
+        const ringCount = Math.round(totalCount * 0.10);
+        const skyCount = Math.round(totalCount * 0.03);
+        const treeCount = totalCount - ringCount - skyCount;
+
+        function alloc(n) {
+          return {
+            n: n,
+            tx: new Float32Array(n),
+            ty: new Float32Array(n),
+            tz: new Float32Array(n),
+            size: new Float32Array(n),
+            tone: new Float32Array(n),
+            glow: new Float32Array(n),
+            aspect: new Float32Array(n),
+            phase: new Float32Array(n),
+            heightNorm: new Float32Array(n)
+          };
+        }
+
+        // Layer 0: Tiered Frosted Evergreen Tree
+        const tree = alloc(treeCount);
+        const TIERS = 10.5;
+        for (let i = 0; i < treeCount; i++) {
+          const h = 1.0 - Math.pow(rng(), 0.62);
+          const angle = rng() * Math.PI * 2;
+          const tierPos = h * TIERS;
+          const tierIdx = Math.floor(tierPos);
+          const tierFrac = tierPos - tierIdx;
+
+          const branchScallop = 0.88 + 0.14 * Math.cos(angle * 7.0 + tierIdx * 1.9);
+          const tierFlare = 0.74 + 0.30 * Math.pow(tierFrac, 0.72);
+          const coneR = TREE_RADIUS * (1.0 - Math.pow(h, 0.94) * 0.955) * tierFlare * branchScallop;
+
+          const isShell = rng() < 0.72;
+          const radialFrac = isShell ? (0.68 + Math.pow(rng(), 0.72) * 0.34) : (0.14 + rng() * 0.54);
+          const r = coneR * radialFrac;
+
+          const droop = -0.052 * radialFrac * Math.min(1.0, h * 5.0) * (1.0 - h * 0.65);
+          const y = Math.max(TREE_Y_BASE - 0.01, TREE_Y_BASE + h * TREE_HEIGHT + droop + (rng() - 0.5) * 0.036);
+
+          tree.tx[i] = Math.cos(angle) * r;
+          tree.ty[i] = y;
+          tree.tz[i] = Math.sin(angle) * r;
+
+          const rSize = rng();
+          tree.size[i] = rSize > 0.93
+            ? 1.48 + rng() * 0.85
+            : (rSize > 0.66 ? 0.85 + rng() * 0.56 : 0.44 + rng() * 0.42);
+          tree.tone[i] = isShell ? (0.34 + radialFrac * 0.66) : (rng() * 0.25);
+          tree.glow[i] = isShell && rng() < 0.22 ? 0.55 + rng() * 0.45 : 0.0;
+          tree.aspect[i] = 0.58 + rng() * 0.82;
+          tree.phase[i] = angle;
+          tree.heightNorm[i] = h;
+        }
+
+        // Layer 1: 3 Sleek Concentric Frost Base Rings
+        const ring = alloc(ringCount);
+        for (let i = 0; i < ringCount; i++) {
+          const theta = rng() * Math.PI * 2;
+          const pick = rng();
+          const ringIdx = pick < 0.44 ? 0 : (pick < 0.78 ? 1 : 2);
+          const baseR = ringIdx === 0 ? 1.48 : (ringIdx === 1 ? 1.78 : 2.10);
+          const r = baseR + (rng() - 0.5) * (0.038 + ringIdx * 0.014);
+
+          ring.tx[i] = Math.cos(theta) * r;
+          ring.ty[i] = TREE_Y_BASE + (rng() - 0.5) * 0.012;
+          ring.tz[i] = Math.sin(theta) * r;
+
+          const rSize = rng();
+          ring.size[i] = rSize > 0.88 ? 1.15 + rng() * 0.65 : 0.45 + rng() * 0.52;
+          ring.tone[i] = 0.45 + rng() * 0.55;
+          ring.glow[i] = rng() < 0.28 ? 0.5 + rng() * 0.5 : 0.0;
+          ring.aspect[i] = 0.56 + rng() * 0.84;
+          ring.phase[i] = ringIdx;
+          ring.heightNorm[i] = ringIdx;
+        }
+
+        // Layer 2: Twinkling Sky Stars & Falling Arctic Snowflakes
+        const sky = alloc(skyCount);
+        for (let i = 0; i < skyCount; i++) {
+          const isSnow = rng() < 0.65;
+          sky.tx[i] = (rng() * 2 - 1) * 4.8;
+          sky.ty[i] = isSnow ? (-1.2 + rng() * 3.8) : (0.1 + rng() * 2.8);
+          sky.tz[i] = isSnow ? ((rng() * 2 - 1) * 3.2) : (-3.5 - rng() * 2.5);
+          sky.size[i] = isSnow ? (0.85 + rng() * 1.1) : (0.7 + rng() * 1.15);
+          sky.tone[i] = 0.6 + rng() * 0.4;
+          sky.glow[i] = rng() < 0.25 ? 0.5 + rng() * 0.5 : 0.0;
+          sky.aspect[i] = 0.65 + rng() * 0.7;
+          sky.phase[i] = isSnow ? 1.0 : 0.0;
+          sky.heightNorm[i] = rng() * 6.283;
+        }
+
+        return { tree: tree, ring: ring, sky: sky };
+      }
+
+      // -----------------------------------------------------------------------
+      // Build 1-to-1 Photo Pixels -> Voronoi Shards -> Christmas Tree Buffers
+      // -----------------------------------------------------------------------
+      function buildParticleDataFromImage(imgSource) {
+        const rng = createRng(20261226);
+
+        const srcW = imgSource.naturalWidth || imgSource.videoWidth || imgSource.width || 1024;
+        const srcH = imgSource.naturalHeight || imgSource.videoHeight || imgSource.height || 1280;
+        const rawAspect = srcW / Math.max(1, srcH);
+        const aspect = Math.max(0.55, Math.min(1.75, rawAspect));
+
+        const TARGET_PIXELS = 58000;
+        const cols = Math.max(120, Math.round(Math.sqrt(TARGET_PIXELS * aspect)));
+        const rows = Math.max(120, Math.round(TARGET_PIXELS / cols));
+        const TOTAL = cols * rows;
+
+        function drawCropped(ctx, targetW, targetH) {
+          if (rawAspect > aspect) {
+            const cropW = srcH * aspect;
+            ctx.drawImage(imgSource, (srcW - cropW) * 0.5, 0, cropW, srcH, 0, 0, targetW, targetH);
+          } else if (rawAspect < aspect) {
+            const cropH = srcW / aspect;
+            ctx.drawImage(imgSource, 0, (srcH - cropH) * 0.5, srcW, cropH, 0, 0, targetW, targetH);
+          } else {
+            ctx.drawImage(imgSource, 0, 0, targetW, targetH);
+          }
+        }
+
+        const sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = cols;
+        sampleCanvas.height = rows;
+        const sctx = sampleCanvas.getContext('2d');
+        drawCropped(sctx, cols, rows);
+        const imgData = sctx.getImageData(0, 0, cols, rows).data;
+
+        const texSize = Math.max(srcW, srcH) > 1024 ? 2048 : 1024;
+        const hdCanvas = document.createElement('canvas');
+        hdCanvas.width = texSize;
+        hdCanvas.height = texSize;
+        const hdCtx = hdCanvas.getContext('2d');
+        hdCtx.fillStyle = '#0c162b';
+        hdCtx.fillRect(0, 0, texSize, texSize);
+        drawCropped(hdCtx, texSize, texSize);
+
+        // Floating photo world dimensions centered comfortably above ice lake
+        const photoH = aspect > 1.25 ? 2.15 : 2.55;
+        const photoW = photoH * aspect;
+        const photoCenterY = 0.28;
+        const cellWorld = Math.max(photoW / cols, photoH / rows);
+
+        // 28 Voronoi shards for jagged paper/crystal tear
+        const SHARD_COUNT = 28;
+        const shards = [];
+        for (let s = 0; s < SHARD_COUNT; s++) {
+          const sx = (rng() * 2 - 1) * 0.92;
+          const sy = (rng() * 2 - 1) * 0.92;
+          const ang = Math.atan2(sy, sx) + (rng() - 0.5) * 0.7;
+          const spd = 0.65 + rng() * 0.95;
+          shards.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.82 + 0.14,
+            vz: (rng() - 0.35) * 1.35,
+            delay: Math.min(0.28, (1.0 - Math.hypot(sx, sy) * 0.55) * 0.16 + rng() * 0.12)
+          });
+        }
+
+        const pool = buildTreeDestinationPool(TOTAL, rng);
+        const indices = new Uint32Array(TOTAL);
+        const floorScore = new Float32Array(TOTAL);
+        for (let r = 0; r < rows; r++) {
+          const ny = 1.0 - (r + 0.5) / rows * 2.0; // +1 top, -1 bottom
+          for (let c = 0; c < cols; c++) {
+            const pIdx = r * cols + c;
+            const nx = (c + 0.5) / cols * 2.0 - 1.0;
+            indices[pIdx] = pIdx;
+            floorScore[pIdx] = -ny + 0.28 * Math.abs(nx) + (rng() - 0.5) * 0.24;
+          }
+        }
+        indices.sort(function (a, b) {
+          return floorScore[b] - floorScore[a];
+        });
+
+        const assignedLayer = new Uint8Array(TOTAL);
+        const assignedSubIdx = new Uint32Array(TOTAL);
+
+        // Bottom/outer pixels -> Layer 1 (3 Concentric Frost Base Rings)
+        for (let k = 0; k < pool.ring.n; k++) {
+          const pIdx = indices[k];
+          assignedLayer[pIdx] = 1;
+          assignedSubIdx[pIdx] = k;
+        }
+
+        // Upper-corner pixels -> Layer 2 (Stars & Snow)
+        const rem = indices.subarray(pool.ring.n);
+        const skyScore = new Float32Array(TOTAL);
+        for (let k = 0; k < rem.length; k++) {
+          const pIdx = rem[k];
+          const r = Math.floor(pIdx / cols);
+          const c = pIdx - r * cols;
+          const nx = (c + 0.5) / cols * 2.0 - 1.0;
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          skyScore[pIdx] = ny + 0.65 * Math.abs(nx) + (rng() - 0.5) * 0.45;
+        }
+        rem.sort(function (a, b) {
+          return skyScore[b] - skyScore[a];
+        });
+
+        for (let k = 0; k < pool.sky.n; k++) {
+          const pIdx = rem[k];
+          assignedLayer[pIdx] = 2;
+          assignedSubIdx[pIdx] = k;
+        }
+
+        // Remaining ~87% -> Layer 0 (Frosted Christmas Tree)
+        // Sort softly by photo vertical coordinate so '原图星彩' keeps subtle vertical continuity
+        const treePixels = rem.subarray(pool.sky.n);
+        const treeOrderScore = new Float32Array(TOTAL);
+        for (let k = 0; k < treePixels.length; k++) {
+          const pIdx = treePixels[k];
+          const r = Math.floor(pIdx / cols);
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          treeOrderScore[pIdx] = ny + (rng() - 0.5) * 0.42;
+        }
+        treePixels.sort(function (a, b) {
+          return treeOrderScore[a] - treeOrderScore[b];
+        });
+
+        // Sort tree pool indices by heightNorm ascending so bottom pixels map to lower tiers, top to upper tiers
+        const treeDestOrder = new Uint32Array(pool.tree.n);
+        for (let i = 0; i < pool.tree.n; i++) treeDestOrder[i] = i;
+        treeDestOrder.sort(function (a, b) {
+          return pool.tree.heightNorm[a] - pool.tree.heightNorm[b];
+        });
+
+        for (let k = 0; k < pool.tree.n; k++) {
+          const pIdx = treePixels[k];
+          assignedLayer[pIdx] = 0;
+          assignedSubIdx[pIdx] = treeDestOrder[k];
+        }
+
+        // 6 attribute arrays + tearMask
+        const aPhotoPos = new Float32Array(TOTAL * 3);
+        const aPhotoCol = new Float32Array(TOTAL * 3);
+        const aShard = new Float32Array(TOTAL * 4);
+        const aTargetPos = new Float32Array(TOTAL * 3);
+        const aMeta = new Float32Array(TOTAL * 4);
+        const aExtra = new Float32Array(TOTAL * 4);
+        const tearMask = new Uint8Array(TOTAL * 4);
+
+        for (let r = 0; r < rows; r++) {
+          const ny = 1.0 - (r + 0.5) / rows * 2.0;
+          const py = photoCenterY + ny * (photoH * 0.5);
+
+          for (let c = 0; c < cols; c++) {
+            const pIdx = r * cols + c;
+            const i3 = pIdx * 3;
+            const i4 = pIdx * 4;
+            const nx = (c + 0.5) / cols * 2.0 - 1.0;
+            const px = nx * (photoW * 0.5);
+
+            const rgba = pIdx * 4;
+            let pr = imgData[rgba] / 255.0;
+            let pg = imgData[rgba + 1] / 255.0;
+            let pb = imgData[rgba + 2] / 255.0;
+            const pa = imgData[rgba + 3] / 255.0;
+            if (pa < 0.99) {
+              pr = pr * pa + 0.05 * (1.0 - pa);
+              pg = pg * pa + 0.09 * (1.0 - pa);
+              pb = pb * pa + 0.17 * (1.0 - pa);
+            }
+
+            // Jagged Voronoi tear distance
+            const jx = nx + 0.055 * Math.sin(ny * 11.0 + nx * 5.0) + 0.025 * Math.cos(ny * 23.0);
+            const jy = ny + 0.055 * Math.cos(nx * 11.0 - ny * 5.0) + 0.025 * Math.sin(nx * 23.0);
+
+            let bestIdx = 0;
+            let d1 = 1e9;
+            let d2 = 1e9;
+            for (let s = 0; s < SHARD_COUNT; s++) {
+              const dx = jx - shards[s].x;
+              const dy = jy - shards[s].y;
+              const d = dx * dx + dy * dy;
+              if (d < d1) {
+                d2 = d1;
+                d1 = d;
+                bestIdx = s;
+              } else if (d < d2) {
+                d2 = d;
+              }
+            }
+
+            const crackDist = Math.sqrt(d2) - Math.sqrt(d1);
+            const edgeGlow = Math.max(0.0, Math.min(1.0, 1.0 - crackDist / 0.105));
+            const sh = shards[bestIdx];
+
+            const edgeBias = (1.0 - edgeGlow) * 0.14;
+            const outerBias = (1.0 - Math.min(1.0, Math.hypot(nx, ny) * 0.72)) * 0.12;
+            const dissolveJitter = rng();
+            const tearDelay = Math.max(0.0, Math.min(0.42, sh.delay * 0.65 + edgeBias + outerBias + dissolveJitter * 0.06));
+
+            tearMask[i4] = Math.round(tearDelay * 255);
+            tearMask[i4 + 1] = Math.round(edgeGlow * 255);
+            tearMask[i4 + 2] = Math.round(dissolveJitter * 255);
+            tearMask[i4 + 3] = 255;
+
+            aPhotoPos[i3] = px;
+            aPhotoPos[i3 + 1] = py;
+            aPhotoPos[i3 + 2] = tearDelay;
+
+            aPhotoCol[i3] = pr;
+            aPhotoCol[i3 + 1] = pg;
+            aPhotoCol[i3 + 2] = pb;
+
+            aShard[i4] = sh.vx + (rng() - 0.5) * 0.18;
+            aShard[i4 + 1] = sh.vy + (rng() - 0.5) * 0.18;
+            aShard[i4 + 2] = sh.vz + (rng() - 0.5) * 0.22;
+            aShard[i4 + 3] = edgeGlow;
+
+            const layer = assignedLayer[pIdx];
+            const sub = assignedSubIdx[pIdx];
+            const src = layer === 0 ? pool.tree : (layer === 1 ? pool.ring : pool.sky);
+
+            aTargetPos[i3] = src.tx[sub];
+            aTargetPos[i3 + 1] = src.ty[sub];
+            aTargetPos[i3 + 2] = src.tz[sub];
+
+            aMeta[i4] = rng();
+            aMeta[i4 + 1] = layer;
+            aMeta[i4 + 2] = src.size[sub];
+            aMeta[i4 + 3] = src.tone[sub];
+
+            aExtra[i4] = src.glow[sub];
+            aExtra[i4 + 1] = src.aspect[sub];
+            aExtra[i4 + 2] = src.phase[sub];
+            aExtra[i4 + 3] = rng() < 0.5 ? -1.0 : 1.0;
+          }
+        }
+
+        return {
+          count: TOTAL,
+          cols: cols,
+          rows: rows,
+          photoW: photoW,
+          photoH: photoH,
+          photoCenterY: photoCenterY,
+          hdCanvas: hdCanvas,
+          tearMask: tearMask,
+          cellWorld: cellWorld,
+          aPhotoPos: aPhotoPos,
+          aPhotoCol: aPhotoCol,
+          aShard: aShard,
+          aTargetPos: aTargetPos,
+          aMeta: aMeta,
+          aExtra: aExtra
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Matrix & Projection Math (Shared between WebGL1 & 2D Overlay)
+      // -----------------------------------------------------------------------
+      function buildPerspective(fovRad, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRad * 0.5);
+        const nf = 1.0 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function buildViewMatrix(yaw, pitch, dist) {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+
+        const targetY = 0.24;
+        const eyeBaseY = -0.34;
+        const eyeX = dist * cp * sy;
+        const eyeY = eyeBaseY + dist * sp;
+        const eyeZ = dist * cp * cy;
+
+        let fx = -eyeX;
+        let fy = targetY - eyeY;
+        let fz = -eyeZ;
+        const fLen = Math.hypot(fx, fy, fz) || 1;
+        fx /= fLen;
+        fy /= fLen;
+        fz /= fLen;
+
+        let rx = -fz;
+        let ry = 0;
+        let rz = fx;
+        const rLen = Math.hypot(rx, ry, rz) || 1;
+        rx /= rLen;
+        ry /= rLen;
+        rz /= rLen;
+
+        const ux = ry * fz - rz * fy;
+        const uy = rz * fx - rx * fz;
+        const uz = rx * fy - ry * fx;
+
+        const mat = new Float32Array([
+          rx, ux, -fx, 0,
+          ry, uy, -fy, 0,
+          rz, uz, -fz, 0,
+          -(rx * eyeX + ry * eyeY + rz * eyeZ),
+          -(ux * eyeX + uy * eyeY + uz * eyeZ),
+          (fx * eyeX + fy * eyeY + fz * eyeZ),
+          1
+        ]);
+        mat.fwdY = fy;
+        return mat;
+      }
+
+      function projectPoint(x, y, z, view, proj, cssW, cssH) {
+        const vx = view[0] * x + view[4] * y + view[8] * z + view[12];
+        const vy = view[1] * x + view[5] * y + view[9] * z + view[13];
+        const vz = view[2] * x + view[6] * y + view[10] * z + view[14];
+        const vw = view[3] * x + view[7] * y + view[11] * z + view[15];
+
+        const cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12] * vw;
+        const cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13] * vw;
+        const cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15] * vw;
+
+        if (cw <= 0.05) return null;
+        return {
+          x: (cx / cw * 0.5 + 0.5) * cssW,
+          y: (0.5 - cy / cw * 0.5) * cssH,
+          z: -vz,
+          scale: cssH / Math.max(0.5, -vz)
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Synchronized 2D Overlay (Spiral Ribbon, Crystal Star, Ornaments, Text)
+      // -----------------------------------------------------------------------
+      function draw2DOverlay(cssW, cssH, dpr, view, proj, t, morphVal, mode) {
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        fxCtx.clearRect(0, 0, cssW, cssH);
+
+        const uRibbon = smoothstep(0.26, 0.95, morphVal);
+        const treeAxis = projectPoint(0, 0, 0, view, proj, cssW, cssH);
+        const axisZ = treeAxis ? treeAxis.z : 6.0;
+
+        // 1) 3D Luminous Spiral Garland Ribbon (Fixed-u sampling: zero jitter)
+        if (uRibbon > 0.01) {
+          const steps = 520;
+          const stepSize = 1.0 / steps;
+          const pts = [];
+
+          for (let u = 0; u < uRibbon; u += stepSize) {
+            const wp = getSpiralPoint(u);
+            const sp = projectPoint(wp.x, wp.y, wp.z, view, proj, cssW, cssH);
+            pts.push(sp ? { x: sp.x, y: sp.y, z: sp.z, u: u } : null);
+          }
+          const headWp = getSpiralPoint(uRibbon);
+          const headSp = projectPoint(headWp.x, headWp.y, headWp.z, view, proj, cssW, cssH);
+          if (headSp) pts.push({ x: headSp.x, y: headSp.y, z: headSp.z, u: uRibbon });
+
+          fxCtx.save();
+          fxCtx.lineCap = 'round';
+          fxCtx.lineJoin = 'round';
+
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1];
+            const b = pts[i];
+            if (!a || !b) continue;
+            const front = (b.z < axisZ + 0.08);
+            const startFade = smoothstep(0.0, 0.10, b.u);
+            const alpha = (front ? 0.90 : 0.22) * startFade * smoothstep(0.01, 0.14, uRibbon);
+            const w = (front ? 2.2 : 1.2) * (0.75 + 0.25 * startFade);
+
+            fxCtx.strokeStyle = mode.ribbonGlow;
+            fxCtx.globalAlpha = alpha * 0.40;
+            fxCtx.lineWidth = w * 3.0;
+            fxCtx.beginPath();
+            fxCtx.moveTo(a.x, a.y);
+            fxCtx.lineTo(b.x, b.y);
+            fxCtx.stroke();
+
+            fxCtx.strokeStyle = mode.ribbonCore;
+            fxCtx.globalAlpha = alpha;
+            fxCtx.lineWidth = w;
+            fxCtx.beginPath();
+            fxCtx.moveTo(a.x, a.y);
+            fxCtx.lineTo(b.x, b.y);
+            fxCtx.stroke();
+          }
+
+          // Traveling energy pearls gliding smoothly along spiral
+          if (uRibbon > 0.30) {
+            const beadCount = 5;
+            for (let bIdx = 0; bIdx < beadCount; bIdx++) {
+              const u = ((t * 0.085 + bIdx / beadCount) % 1.0);
+              if (u > uRibbon) continue;
+              const wp = getSpiralPoint(u);
+              const sp = projectPoint(wp.x, wp.y, wp.z, view, proj, cssW, cssH);
+              if (!sp || sp.z > axisZ + 0.15) continue;
+              const g = fxCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, 11);
+              g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+              g.addColorStop(0.35, mode.ribbonGlow);
+              g.addColorStop(1, 'rgba(180, 220, 255, 0)');
+              fxCtx.globalAlpha = 0.85 * smoothstep(0.0, 0.15, u);
+              fxCtx.fillStyle = g;
+              fxCtx.beginPath();
+              fxCtx.arc(sp.x, sp.y, 11, 0, Math.PI * 2);
+              fxCtx.fill();
+            }
+          }
+          fxCtx.restore();
+        }
+
+        // 2) Ornaments (Golden Wireframe Bells, Baubles, Snowflakes)
+        const ornReveal = smoothstep(0.84, 0.985, morphVal);
+        if (ornReveal > 0.01) {
+          fxCtx.save();
+          for (let i = 0; i < ORNAMENTS.baubles.length; i++) {
+            const b = ORNAMENTS.baubles[i];
+            const hNorm = (b.y - TREE_Y_BASE) / TREE_HEIGHT;
+            const localFade = smoothstep((1.0 - hNorm) * 0.45, (1.0 - hNorm) * 0.45 + 0.55, ornReveal);
+            if (localFade <= 0.01) continue;
+            const sp = projectPoint(b.x, b.y, b.z, view, proj, cssW, cssH);
+            if (!sp || sp.z > axisZ + 0.25) continue;
+            const depthDim = sp.z < axisZ ? 1.0 : 0.45;
+            const pulse = 0.88 + 0.12 * Math.sin(t * 2.2 + b.phase);
+            fxCtx.globalAlpha = localFade * depthDim * pulse;
+
+            const rad = b.radius * (sp.scale / 145) * (0.7 + 0.3 * localFade);
+            const g = fxCtx.createRadialGradient(sp.x - rad * 0.3, sp.y - rad * 0.3, rad * 0.1, sp.x, sp.y, rad);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.32, b.color);
+            g.addColorStop(1, '#1a1228');
+            fxCtx.fillStyle = g;
+            fxCtx.beginPath();
+            fxCtx.arc(sp.x, sp.y, rad, 0, Math.PI * 2);
+            fxCtx.fill();
+          }
+          fxCtx.restore();
+
+          fxCtx.save();
+          fxCtx.strokeStyle = 'rgba(232, 246, 255, 0.78)';
+          fxCtx.lineWidth = 1.1;
+          for (let i = 0; i < ORNAMENTS.flakes.length; i++) {
+            const f = ORNAMENTS.flakes[i];
+            const hNorm = (f.y - TREE_Y_BASE) / TREE_HEIGHT;
+            const localFade = smoothstep((1.0 - hNorm) * 0.45, (1.0 - hNorm) * 0.45 + 0.55, ornReveal);
+            if (localFade <= 0.01) continue;
+            const sp = projectPoint(f.x, f.y, f.z, view, proj, cssW, cssH);
+            if (!sp || sp.z > axisZ + 0.1) continue;
+            const sz = f.size * (sp.scale / 150) * (0.7 + 0.3 * localFade);
+            const rot = t * 0.25 + f.phase;
+            fxCtx.globalAlpha = localFade * (0.45 + 0.35 * Math.sin(t * 1.8 + f.phase));
+            fxCtx.save();
+            fxCtx.translate(sp.x, sp.y);
+            fxCtx.rotate(rot);
+            for (let a = 0; a < 6; a++) {
+              const ang = a * Math.PI / 3;
+              const cx = Math.cos(ang);
+              const sy = Math.sin(ang);
+              fxCtx.beginPath();
+              fxCtx.moveTo(0, 0);
+              fxCtx.lineTo(cx * sz, sy * sz);
+              fxCtx.moveTo(cx * sz * 0.62, sy * sz * 0.62);
+              fxCtx.lineTo(Math.cos(ang + 0.45) * sz * 0.88, Math.sin(ang + 0.45) * sz * 0.88);
+              fxCtx.moveTo(cx * sz * 0.62, sy * sz * 0.62);
+              fxCtx.lineTo(Math.cos(ang - 0.45) * sz * 0.88, Math.sin(ang - 0.45) * sz * 0.88);
+              fxCtx.stroke();
+            }
+            fxCtx.restore();
+          }
+          fxCtx.restore();
+
+          fxCtx.save();
+          for (let i = 0; i < ORNAMENTS.bells.length; i++) {
+            const bell = ORNAMENTS.bells[i];
+            const hNorm = (bell.y - TREE_Y_BASE) / TREE_HEIGHT;
+            const localFade = smoothstep((1.0 - hNorm) * 0.45, (1.0 - hNorm) * 0.45 + 0.55, ornReveal);
+            if (localFade <= 0.01) continue;
+            const sp = projectPoint(bell.x, bell.y, bell.z, view, proj, cssW, cssH);
+            if (!sp || sp.z > axisZ + 0.12) continue;
+            const sz = 11.5 * bell.scale * (sp.scale / 145) * (0.75 + 0.25 * localFade);
+            const sway = Math.sin(t * 2.0 + bell.phase) * 0.09;
+
+            fxCtx.save();
+            fxCtx.translate(sp.x, sp.y);
+            fxCtx.rotate(sway);
+            fxCtx.globalAlpha = localFade * 0.92;
+            fxCtx.strokeStyle = mode.bellColor;
+            fxCtx.shadowColor = mode.bellColor;
+            fxCtx.shadowBlur = 8;
+            fxCtx.lineWidth = 1.25;
+
+            fxCtx.beginPath();
+            fxCtx.arc(0, -sz * 0.78, sz * 0.16, 0, Math.PI * 2);
+            fxCtx.stroke();
+
+            fxCtx.beginPath();
+            fxCtx.moveTo(-sz * 0.34, -sz * 0.56);
+            fxCtx.quadraticCurveTo(-sz * 0.46, -sz * 0.05, -sz * 0.68, sz * 0.42);
+            fxCtx.lineTo(sz * 0.68, sz * 0.42);
+            fxCtx.quadraticCurveTo(sz * 0.46, -sz * 0.05, sz * 0.34, -sz * 0.56);
+            fxCtx.closePath();
+            fxCtx.stroke();
+
+            fxCtx.globalAlpha = localFade * 0.52;
+            fxCtx.beginPath();
+            fxCtx.moveTo(0, -sz * 0.60);
+            fxCtx.lineTo(0, sz * 0.42);
+            fxCtx.moveTo(-sz * 0.44, -sz * 0.08);
+            fxCtx.lineTo(sz * 0.44, -sz * 0.08);
+            fxCtx.stroke();
+
+            fxCtx.globalAlpha = localFade * 0.95;
+            fxCtx.fillStyle = mode.bellColor;
+            fxCtx.beginPath();
+            fxCtx.arc(0, sz * 0.52, sz * 0.14, 0, Math.PI * 2);
+            fxCtx.fill();
+            fxCtx.restore();
+          }
+          fxCtx.restore();
+        }
+
+        // 3) Faceted 3D Silver-Crystal 5-Pointed Star riding spiral to apex
+        const starAppear = smoothstep(0.22, 0.34, morphVal);
+        if (starAppear > 0.01) {
+          const spPt = getSpiralPoint(uRibbon);
+          const apexY = TREE_Y_TOP + 0.08 + Math.sin(t * 1.35) * 0.01;
+          const apexLock = smoothstep(0.90, 0.99, morphVal);
+          const sx = spPt.x * (1.0 - apexLock);
+          const sy = spPt.y + (apexY - spPt.y) * apexLock;
+          const sz = spPt.z * (1.0 - apexLock);
+
+          const starProj = projectPoint(sx, sy, sz, view, proj, cssW, cssH);
+          if (starProj) {
+            const baseRadius = 21.0 * (0.85 + 0.17 * apexLock) * (starProj.scale / 145) * starAppear;
+            const spinAngle = (uRibbon * 10.5) * (1.0 - apexLock);
+            const flareAlpha = (0.35 + 0.65 * apexLock) * starAppear;
+            const pulse = 0.88 + 0.12 * Math.cos(t * 2.4);
+
+            fxCtx.save();
+            fxCtx.translate(starProj.x, starProj.y);
+
+            const haloRad = baseRadius * (2.6 + apexLock * 2.2) * pulse;
+            const halo = fxCtx.createRadialGradient(0, 0, 0, 0, 0, haloRad);
+            halo.addColorStop(0.0, 'rgba(255, 255, 255, ' + (0.58 * flareAlpha) + ')');
+            halo.addColorStop(0.18, 'rgba(215, 240, 255, ' + (0.28 * flareAlpha) + ')');
+            halo.addColorStop(0.45, 'rgba(155, 205, 255, ' + (0.09 * flareAlpha) + ')');
+            halo.addColorStop(0.75, 'rgba(120, 175, 245, ' + (0.02 * flareAlpha) + ')');
+            halo.addColorStop(1.0, 'rgba(100, 160, 235, 0)');
+            fxCtx.fillStyle = halo;
+            fxCtx.beginPath();
+            fxCtx.arc(0, 0, haloRad, 0, Math.PI * 2);
+            fxCtx.fill();
+
+            const rayLen = baseRadius * (2.4 + apexLock * 3.1) * pulse;
+            for (let rIdx = 0; rIdx < 4; rIdx++) {
+              const rAng = rIdx * Math.PI * 0.25;
+              const len = rIdx % 2 === 0 ? rayLen : rayLen * 0.58;
+              const thick = rIdx % 2 === 0 ? 2.0 : 1.1;
+              const lg = fxCtx.createLinearGradient(-Math.cos(rAng) * len, -Math.sin(rAng) * len, Math.cos(rAng) * len, Math.sin(rAng) * len);
+              lg.addColorStop(0, 'rgba(255,255,255,0)');
+              lg.addColorStop(0.35, 'rgba(220,242,255,' + (0.22 * flareAlpha) + ')');
+              lg.addColorStop(0.5, 'rgba(255,255,255,' + (0.95 * flareAlpha) + ')');
+              lg.addColorStop(0.65, 'rgba(220,242,255,' + (0.22 * flareAlpha) + ')');
+              lg.addColorStop(1, 'rgba(255,255,255,0)');
+              fxCtx.strokeStyle = lg;
+              fxCtx.lineWidth = thick;
+              fxCtx.beginPath();
+              fxCtx.moveTo(-Math.cos(rAng) * len, -Math.sin(rAng) * len);
+              fxCtx.lineTo(Math.cos(rAng) * len, Math.sin(rAng) * len);
+              fxCtx.stroke();
+            }
+
+            fxCtx.rotate(Math.sin(spinAngle) * 0.22);
+            const outerR = baseRadius;
+            const innerR = baseRadius * 0.42;
+            for (let i = 0; i < 10; i++) {
+              const a0 = -Math.PI * 0.5 + i * (Math.PI / 5);
+              const a1 = -Math.PI * 0.5 + (i + 1) * (Math.PI / 5);
+              const r0 = i % 2 === 0 ? outerR : innerR;
+              const r1 = i % 2 === 0 ? innerR : outerR;
+              const x0 = Math.cos(a0) * r0;
+              const y0 = Math.sin(a0) * r0;
+              const x1 = Math.cos(a1) * r1;
+              const y1 = Math.sin(a1) * r1;
+
+              const isLit = (i % 2 === 0) ? (i < 5) : (i >= 5);
+              fxCtx.fillStyle = isLit ? mode.starLight : mode.starDark;
+              fxCtx.globalAlpha = 0.96 * starAppear;
+              fxCtx.beginPath();
+              fxCtx.moveTo(0, 0);
+              fxCtx.lineTo(x0, y0);
+              fxCtx.lineTo(x1, y1);
+              fxCtx.closePath();
+              fxCtx.fill();
+
+              fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+              fxCtx.lineWidth = 0.7;
+              fxCtx.stroke();
+            }
+            fxCtx.restore();
+          }
+        }
+
+        // 4) "Merry Christmas" Calligraphic Title cleanly below the base rings
+        const textAlpha = smoothstep(0.90, 1.0, morphVal);
+        if (textAlpha > 0.01) {
+          const baseBottom = projectPoint(0, TREE_Y_BASE - 0.14, 2.15, view, proj, cssW, cssH);
+          const textY = baseBottom ? Math.min(cssH - 34, Math.max(cssH * 0.89, baseBottom.y + 32)) : cssH * 0.92;
+          const fontSize = Math.round(Math.max(25, Math.min(48, cssW * 0.035)));
+
+          fxCtx.save();
+          fxCtx.globalAlpha = textAlpha;
+          fxCtx.font = 'italic 400 ' + fontSize + 'px "Snell Roundhand", "Apple Chancery", "Brush Script MT", "Georgia", serif';
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          fxCtx.fillStyle = mode.textColor;
+          fxCtx.shadowColor = mode.ribbonGlow;
+          fxCtx.shadowBlur = 18;
+          fxCtx.fillText('Merry Christmas', cssW * 0.5, textY);
+          fxCtx.restore();
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // WebGL1 Shaders & Pipeline
+      // -----------------------------------------------------------------------
+      const gl = glCanvas.getContext('webgl', {
+        alpha: false,
+        antialias: true,
+        depth: true,
+        powerPreference: 'high-performance'
+      }) || glCanvas.getContext('experimental-webgl', {
+        alpha: false,
+        antialias: true,
+        depth: true
+      });
+
+      function createShader(glCtx, type, source) {
+        const shader = glCtx.createShader(type);
+        glCtx.shaderSource(shader, source);
+        glCtx.compileShader(shader);
+        if (!glCtx.getShaderParameter(shader, glCtx.COMPILE_STATUS)) {
+          const msg = glCtx.getShaderInfoLog(shader);
+          glCtx.deleteShader(shader);
+          throw new Error('Shader compile error: ' + msg);
+        }
+        return shader;
+      }
+
+      function createProgram(glCtx, vsSrc, fsSrc) {
+        const prog = glCtx.createProgram();
+        const vs = createShader(glCtx, glCtx.VERTEX_SHADER, vsSrc);
+        const fs = createShader(glCtx, glCtx.FRAGMENT_SHADER, fsSrc);
+        glCtx.attachShader(prog, vs);
+        glCtx.attachShader(prog, fs);
+        glCtx.linkProgram(prog);
+        glCtx.deleteShader(vs);
+        glCtx.deleteShader(fs);
+        if (!glCtx.getProgramParameter(prog, glCtx.LINK_STATUS)) {
+          const msg = glCtx.getProgramInfoLog(prog);
+          glCtx.deleteProgram(prog);
+          throw new Error('Program link error: ' + msg);
+        }
+        return prog;
+      }
+
+      const defaultArt = createDefaultArtwork();
+      let currentData = buildParticleDataFromImage(defaultArt);
+      let uploadImageHook = null;
+
+      function runWebGL() {
+        const bgVS = [
+          'attribute vec2 aQuad;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vUv = aQuad * 0.5 + 0.5;',
+          '  gl_Position = vec4(aQuad, 0.0, 1.0);',
+          '}'
+        ].join('\n');
+
+        const bgFS = [
+          'precision highp float;',
+          'varying vec2 vUv;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform float uCamFwdY;',
+          'uniform float uTanHalfFov;',
+          'uniform float uAspect;',
+          'uniform vec3 uSkyTop;',
+          'uniform vec3 uSkyHorizon;',
+          'uniform vec3 uAuroraA;',
+          'uniform vec3 uAuroraB;',
+          'uniform vec3 uTreeBright;',
+          '',
+          'float hash(vec2 p) {',
+          '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);',
+          '}',
+          'float noise(vec2 p) {',
+          '  vec2 i = floor(p);',
+          '  vec2 f = fract(p);',
+          '  vec2 u = f * f * (3.0 - 2.0 * f);',
+          '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);',
+          '}',
+          '',
+          'vec3 sampleAurora(vec2 uv, float t) {',
+          '  float wave1 = sin(uv.x * 3.8 + t * 0.24) * 0.07 + cos(uv.x * 7.2 - t * 0.18) * 0.035;',
+          '  float band1 = exp(-pow((uv.y - (0.83 + wave1 - uv.x * 0.03)) * 10.5, 2.0));',
+          '  float wave2 = cos(uv.x * 4.5 - t * 0.22 + 1.4) * 0.08 + sin(uv.x * 9.0 + t * 0.26) * 0.03;',
+          '  float band2 = exp(-pow((uv.y - (0.88 + wave2)) * 9.0, 2.0));',
+          '  float rays = 0.58 + 0.42 * noise(vec2(uv.x * 28.0 + t * 0.35, uv.y * 5.0));',
+          '  float rightFocus = smoothstep(0.36, 0.94, uv.x) * 0.85;',
+          '  float leftFocus = smoothstep(0.55, 0.05, uv.x) * 0.58;',
+          '  float mask = clamp(rightFocus + leftFocus, 0.10, 0.92);',
+          '  vec3 col = uAuroraA * (band1 * 0.44 + band2 * 0.18) + uAuroraB * (band2 * 0.40 + band1 * 0.14);',
+          '  return col * rays * mask * smoothstep(0.48, 0.78, uv.y);',
+          '}',
+          '',
+          'float mountainProfile(float x) {',
+          '  float leftPeak = max(0.0, 1.0 - abs(x - 0.14) * 14.0) * 0.048;',
+          '  float leftPeak2 = max(0.0, 1.0 - abs(x - 0.22) * 18.0) * 0.032;',
+          '  float rightPeak1 = max(0.0, 1.0 - abs(x - 0.72) * 20.0) * 0.034;',
+          '  float rightPeak2 = max(0.0, 1.0 - abs(x - 0.78) * 14.0) * 0.055;',
+          '  float rightPeak3 = max(0.0, 1.0 - abs(x - 0.87) * 10.0) * 0.045;',
+          '  float ridge = max(max(leftPeak, leftPeak2), max(rightPeak1, max(rightPeak2, rightPeak3)));',
+          '  float softBase = 0.015 * max(0.0, sin(x * 11.0 + 0.5));',
+          '  return max(ridge, softBase);',
+          '}',
+          '',
+          'void main() {',
+          '  float tanPitch = uCamFwdY / sqrt(max(0.01, 1.0 - uCamFwdY * uCamFwdY));',
+          '  float horizon = clamp(0.5 - 0.5 * tanPitch / uTanHalfFov, 0.16, 0.54);',
+          '  vec3 col = vec3(0.0);',
+          '  if (vUv.y >= horizon) {',
+          '    float skyT = clamp((vUv.y - horizon) / (1.0 - horizon), 0.0, 1.0);',
+          '    col = mix(uSkyHorizon, uSkyTop, pow(skyT, 0.68));',
+          '    col += sampleAurora(vUv, uTime);',
+          '',
+          '    float mH = mountainProfile(vUv.x);',
+          '    if (vUv.y < horizon + mH) {',
+          '      float facet = step(0.0, sin(vUv.x * 58.0));',
+          '      vec3 mDark = uSkyTop * 1.4 + vec3(0.02, 0.04, 0.08);',
+          '      vec3 mLit = mix(uSkyHorizon, vec3(0.34, 0.48, 0.65), 0.45);',
+          '      col = mix(mDark, mLit, facet * 0.65);',
+          '    }',
+          '  } else {',
+          '    float lakeT = clamp((horizon - vUv.y) / horizon, 0.0, 1.0);',
+          '    col = mix(uSkyHorizon * 0.86, uSkyTop * 1.12, pow(lakeT, 0.72));',
+          '    float ripple = sin(vUv.y * 95.0 + uTime * 0.9) * 0.012;',
+          '    vec2 refUv = vec2(vUv.x + ripple, horizon + (horizon - vUv.y) * 1.55 + 0.32);',
+          '    vec3 refAurora = sampleAurora(refUv, uTime);',
+          '    col += refAurora * (0.42 * (1.0 - lakeT * 0.35));',
+          '    vec2 treeIce = vec2((vUv.x - 0.5) * uAspect * 1.45, (vUv.y - horizon * 0.58) * 3.8);',
+          '    float treeGlow = exp(-dot(treeIce, treeIce) * 5.2) * 0.14 * smoothstep(0.45, 0.95, uMorph);',
+          '    col += uTreeBright * treeGlow;',
+          '    col += vec3(0.16, 0.24, 0.36) * exp(-lakeT * 42.0);',
+          '  }',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
+        const photoVS = [
+          'precision highp float;',
+          'attribute vec4 aPhotoQuad;',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vUv = aPhotoQuad.zw;',
+          '  vLocalPos = aPhotoQuad.xy;',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
+          '  float ct = cos(tilt);',
+          '  float st = sin(tilt);',
+          '  vec3 pPos = vec3(aPhotoQuad.x * ct, aPhotoQuad.y + sin(uTime * 1.35) * 0.045, aPhotoQuad.x * st);',
+          '  gl_Position = uProj * uView * vec4(pPos, 1.0);',
+          '}'
+        ].join('\n');
+
+        const photoFS = [
+          'precision highp float;',
+          'uniform sampler2D uPhotoTex;',
+          'uniform sampler2D uTearTex;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform vec2 uGridSize;',
+          'uniform vec3 uCrackColor;',
+          'varying vec2 vUv;',
+          'varying vec2 vLocalPos;',
+          'void main() {',
+          '  vec4 tear = texture2D(uTearTex, vUv);',
+          '  float tearDelay = tear.r;',
+          '  float edgeGlow = tear.g;',
+          '  float jitter = tear.b;',
+          '  float localP = clamp((uMorph - tearDelay * 0.56) / (1.0 - tearDelay * 0.56), 0.0, 1.0);',
+          '  float dissolveAt = 0.075 + jitter * 0.025;',
+          '  if (localP > dissolveAt) discard;',
+          '',
+          '  float pixAmount = smoothstep(0.012, 0.085, localP);',
+          '  vec2 pixUv = (floor(vUv * uGridSize) + 0.5) / uGridSize;',
+          '  vec2 sampleUv = mix(vUv, pixUv, pixAmount);',
+          '  vec3 col = texture2D(uPhotoTex, sampleUv).rgb;',
+          '',
+          '  float sheen = exp(-pow((vLocalPos.x * 0.65 + vLocalPos.y * 0.45 - sin(uTime * 0.9) * 1.35) * 3.2, 2.0)) * 0.08 * (1.0 - smoothstep(0.0, 0.12, localP));',
+          '  float rimDist = max(abs(vUv.x - 0.5), abs(vUv.y - 0.5));',
+          '  float borderGlow = smoothstep(0.492, 0.50, rimDist) * 0.18 * (1.0 - smoothstep(0.0, 0.06, localP));',
+          '  col += vec3(sheen + borderGlow);',
+          '',
+          '  float crackFlash = edgeGlow * smoothstep(0.005, 0.045, localP);',
+          '  col = mix(col, uCrackColor, crackFlash * 0.90);',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n');
+
+        const particleVS = [
+          'precision highp float;',
+          'attribute vec3 aPhotoPos;',
+          'attribute vec3 aPhotoCol;',
+          'attribute vec4 aShard;',
+          'attribute vec3 aTargetPos;',
+          'attribute vec4 aMeta;',
+          'attribute vec4 aExtra;',
+          '',
+          'uniform mat4 uView;',
+          'uniform mat4 uProj;',
+          'uniform float uTime;',
+          'uniform float uMorph;',
+          'uniform float uScalePx;',
+          'uniform float uCellPx;',
+          'uniform float uPass;',
+          'uniform float uMaxPointSize;',
+          'uniform float uPhotoMix;',
+          '',
+          'uniform vec3 uTreeDeep;',
+          'uniform vec3 uTreeMid;',
+          'uniform vec3 uTreeBright;',
+          'uniform vec3 uRingColor;',
+          'uniform vec3 uCrackColor;',
+          '',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vAlpha;',
+          'varying float vCrystal;',
+          '',
+          'void main() {',
+          '  float tearDelay = aPhotoPos.z;',
+          '  float seed = aMeta.x;',
+          '  float layer = aMeta.y;',
+          '  float baseSize = aMeta.z;',
+          '  float tone = aMeta.w;',
+          '  float glow = aExtra.x;',
+          '  float phase = aExtra.z;',
+          '  float swirlSign = aExtra.w;',
+          '  vAspect = aExtra.y;',
+          '  vSeed = seed;',
+          '',
+          '  float localP = clamp((uMorph - tearDelay * 0.56) / (1.0 - tearDelay * 0.56), 0.0, 1.0);',
+          '  float easeP = localP * localP * (3.0 - 2.0 * localP);',
+          '',
+          '  // 1) Floating 3D photo position (coplanar with photoVS)',
+          '  vec3 pPos = vec3(aPhotoPos.xy, 0.0);',
+          '  float tilt = sin(uTime * 0.85) * 0.085 * (1.0 - smoothstep(0.0, 0.25, uMorph));',
+          '  float ct = cos(tilt);',
+          '  float st = sin(tilt);',
+          '  pPos = vec3(pPos.x * ct, pPos.y + sin(uTime * 1.35) * 0.045, pPos.x * st);',
+          '',
+          '  // 2) Living Christmas Tree / Frost Rings / Snow target position',
+          '  vec3 tPos = aTargetPos;',
+          '  float lifeScale = 1.0;',
+          '  vec3 treeCol = uTreeMid;',
+          '',
+          '  if (layer < 0.5) {',
+          '    tPos.y += sin(uTime * 1.4 + seed * 12.0) * 0.010;',
+          '    treeCol = mix(uTreeDeep, uTreeMid, smoothstep(0.08, 0.62, tone));',
+          '    treeCol = mix(treeCol, uTreeBright, smoothstep(0.62, 1.0, tone));',
+          '    float luma = dot(aPhotoCol, vec3(0.299, 0.587, 0.114));',
+          '    vec3 photoTree = aPhotoCol * (0.45 + 0.90 * tone) + uTreeBright * (0.20 * tone);',
+          '    treeCol = mix(treeCol * (0.76 + 0.44 * luma), photoTree, uPhotoMix);',
+          '  } else if (layer < 1.5) {',
+          '    float rot = uTime * (0.055 - phase * 0.012);',
+          '    float cr = cos(rot);',
+          '    float sr = sin(rot);',
+          '    tPos.xz = vec2(tPos.x * cr - tPos.z * sr, tPos.x * sr + tPos.z * cr);',
+          '    tPos.y += sin(phase * 4.0 + uTime * 1.8) * 0.008;',
+          '    vec3 ringBase = mix(uTreeMid, vec3(1.0), 0.35 + tone * 0.5);',
+          '    treeCol = mix(ringBase, mix(aPhotoCol, ringBase, 0.45), uPhotoMix);',
+          '  } else {',
+          '    if (phase > 0.5) {',
+          '      float drift = sin(seed * 20.0 + uTime * 0.45) * 0.22;',
+          '      float fallY = mod(tPos.y + 1.4 - uTime * (0.14 + seed * 0.12), 4.0) - 1.35;',
+          '      tPos.x += drift;',
+          '      tPos.y = fallY;',
+          '      lifeScale = smoothstep(-1.35, -0.9, fallY) * (1.0 - smoothstep(2.1, 2.65, fallY));',
+          '      treeCol = vec3(0.86, 0.94, 1.0);',
+          '    } else {',
+          '      lifeScale = 0.75 + 0.25 * sin(uTime * 1.8 + seed * 6.283);',
+          '      treeCol = mix(uRingColor, vec3(1.0), 0.5);',
+          '    }',
+          '  }',
+          '',
+          '  // 3) Voronoi shard burst + 3D helical vortex arc',
+          '  float shardEnv = sin(clamp(localP / 0.62, 0.0, 1.0) * 3.14159265);',
+          '  vec3 shardOffset = aShard.xyz * shardEnv * 0.90;',
+          '  float arc = sin(localP * 3.14159265);',
+          '  vec3 basePos = mix(pPos, tPos, easeP) + shardOffset;',
+          '',
+          '  float vortexAng = arc * (2.1 + seed * 1.7) * swirlSign;',
+          '  float cv = cos(vortexAng);',
+          '  float sv = sin(vortexAng);',
+          '  vec2 vXZ = vec2(basePos.x * cv - basePos.z * sv, basePos.x * sv + basePos.z * cv);',
+          '  basePos.x = mix(basePos.x, vXZ.x, arc * 0.72);',
+          '  basePos.z = mix(basePos.z, vXZ.y + arc * (seed - 0.5) * 0.65, arc * 0.84);',
+          '  basePos.y += arc * (0.28 * sin(seed * 21.0 + uTime * 2.0));',
+          '',
+          '  // 4) Color transition: Photo RGB -> Crack Flash -> Frosted Christmas Tree',
+          '  float crackFlash = aShard.w * smoothstep(0.01, 0.08, uMorph) * (1.0 - smoothstep(0.14, 0.42, localP));',
+          '  float colorMorph = smoothstep(0.42, 0.94, localP);',
+          '  vec3 col = mix(aPhotoCol, treeCol, colorMorph);',
+          '  col = mix(col, uCrackColor, crackFlash * 0.88);',
+          '',
+          '  float twinkle = pow(max(0.0, sin(uTime * (2.5 + seed * 2.8) + seed * 62.8318)), 10.0) * smoothstep(0.18, 0.75, localP);',
+          '  col += vec3(0.28, 0.32, 0.38) * twinkle;',
+          '',
+          '  vec4 viewPos = uView * vec4(basePos, 1.0);',
+          '  gl_Position = uProj * viewPos;',
+          '',
+          '  float camDist = max(0.5, -viewPos.z);',
+          '  float emerge = smoothstep(0.055, 0.095, localP);',
+          '  float cellPx = (uCellPx / camDist) * 1.28;',
+          '  float particlePx = baseSize * lifeScale * (uScalePx / camDist);',
+          '  vCrystal = smoothstep(0.07, 0.26, localP);',
+          '  float pxSize = mix(cellPx, particlePx, vCrystal) * emerge;',
+          '',
+          '  if (uPass > 0.5) {',
+          '    float glowMask = max(step(0.15, glow) * smoothstep(0.45, 0.92, localP), crackFlash * 0.95);',
+          '    pxSize *= (2.2 + twinkle * 1.4 + crackFlash * 1.2) * step(0.02, glowMask);',
+          '    vAlpha = (0.08 + 0.08 * glow + 0.08 * twinkle + crackFlash * 0.22) * lifeScale * glowMask;',
+          '  } else {',
+          '    pxSize *= (1.0 + 0.30 * twinkle);',
+          '    vAlpha = emerge;',
+          '  }',
+          '',
+          '  vColor = col;',
+          '  gl_PointSize = clamp(pxSize, 0.0, uMaxPointSize);',
+          '}'
+        ].join('\n');
+
+        const particleFS = [
+          'precision highp float;',
+          'uniform float uTime;',
+          'uniform float uPass;',
+          'varying vec3 vColor;',
+          'varying float vSeed;',
+          'varying float vAspect;',
+          'varying float vAlpha;',
+          'varying float vCrystal;',
+          '',
+          'void main() {',
+          '  if (vAlpha <= 0.002) discard;',
+          '  vec2 uv = gl_PointCoord - 0.5;',
+          '  if (uPass < 0.5) {',
+          '    if (vCrystal < 0.03) {',
+          '      gl_FragColor = vec4(vColor, 1.0);',
+          '      return;',
+          '    }',
+          '    float ang = (vSeed * 6.283185 + uTime * 0.65 * (vSeed > 0.5 ? 1.0 : -1.0)) * vCrystal;',
+          '    float c = cos(ang);',
+          '    float s = sin(ang);',
+          '    vec2 q = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);',
+          '    q.x *= mix(1.0, vAspect, vCrystal);',
+          '    float box = max(abs(q.x), abs(q.y));',
+          '    float diamond = abs(q.x) + abs(q.y);',
+          '    float crystal = mix(diamond, box * 1.25, 0.32);',
+          '    float shape = mix(box, crystal, vCrystal);',
+          '    float limit = mix(0.50, 0.44, vCrystal);',
+          '    if (shape > limit) discard;',
+          '    float facet = 1.0 + vCrystal * (-0.12 + 0.26 * (1.0 - smoothstep(0.0, 0.42, shape)) + 0.14 * sign(q.x + q.y * 0.5));',
+          '    gl_FragColor = vec4(vColor * facet, 1.0);',
+          '  } else {',
+          '    float r2 = dot(uv, uv) * 4.0;',
+          '    if (r2 > 1.0) discard;',
+          '    float falloff = exp(-r2 * 3.1) * (1.0 - r2);',
+          '    gl_FragColor = vec4(vColor, falloff * vAlpha);',
+          '  }',
+          '}'
+        ].join('\n');
+
+        const bgProg = createProgram(gl, bgVS, bgFS);
+        const photoProg = createProgram(gl, photoVS, photoFS);
+        const pProg = createProgram(gl, particleVS, particleFS);
+
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        const photoQuadBuf = gl.createBuffer();
+        const photoTex = gl.createTexture();
+        const tearTex = gl.createTexture();
+        const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
+          || gl.getExtension('MOZ_texture_filter_anisotropic')
+          || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+        const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+
+        const buffers = {
+          aPhotoPos: gl.createBuffer(),
+          aPhotoCol: gl.createBuffer(),
+          aShard: gl.createBuffer(),
+          aTargetPos: gl.createBuffer(),
+          aMeta: gl.createBuffer(),
+          aExtra: gl.createBuffer()
+        };
+
+        function uploadDataToGPU(dataObj) {
+          currentData = dataObj;
+          const entries = [
+            ['aPhotoPos', dataObj.aPhotoPos],
+            ['aPhotoCol', dataObj.aPhotoCol],
+            ['aShard', dataObj.aShard],
+            ['aTargetPos', dataObj.aTargetPos],
+            ['aMeta', dataObj.aMeta],
+            ['aExtra', dataObj.aExtra]
+          ];
+          for (let i = 0; i < entries.length; i++) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffers[entries[i][0]]);
+            gl.bufferData(gl.ARRAY_BUFFER, entries[i][1], gl.STATIC_DRAW);
+          }
+
+          const hw = dataObj.photoW * 0.5;
+          const hh = dataObj.photoH * 0.5;
+          const cy = dataObj.photoCenterY;
+          gl.bindBuffer(gl.ARRAY_BUFFER, photoQuadBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -hw, cy + hh, 0, 0,
+            -hw, cy - hh, 0, 1,
+             hw, cy + hh, 1, 0,
+             hw, cy - hh, 1, 1
+          ]), gl.STATIC_DRAW);
+
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+
+          gl.bindTexture(gl.TEXTURE_2D, photoTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.hdCanvas);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          if (anisoExt && maxAniso > 1) {
+            gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+          }
+
+          gl.bindTexture(gl.TEXTURE_2D, tearTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, dataObj.cols, dataObj.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, dataObj.tearMask);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        }
+        uploadDataToGPU(currentData);
+
+        uploadImageHook = function (imgEl) {
+          const nextData = buildParticleDataFromImage(imgEl);
+          uploadDataToGPU(nextData);
+        };
+
+        const bgLoc = {
+          aQuad: gl.getAttribLocation(bgProg, 'aQuad'),
+          uTime: gl.getUniformLocation(bgProg, 'uTime'),
+          uMorph: gl.getUniformLocation(bgProg, 'uMorph'),
+          uCamFwdY: gl.getUniformLocation(bgProg, 'uCamFwdY'),
+          uTanHalfFov: gl.getUniformLocation(bgProg, 'uTanHalfFov'),
+          uAspect: gl.getUniformLocation(bgProg, 'uAspect'),
+          uSkyTop: gl.getUniformLocation(bgProg, 'uSkyTop'),
+          uSkyHorizon: gl.getUniformLocation(bgProg, 'uSkyHorizon'),
+          uAuroraA: gl.getUniformLocation(bgProg, 'uAuroraA'),
+          uAuroraB: gl.getUniformLocation(bgProg, 'uAuroraB'),
+          uTreeBright: gl.getUniformLocation(bgProg, 'uTreeBright')
+        };
+
+        const photoLoc = {
+          aPhotoQuad: gl.getAttribLocation(photoProg, 'aPhotoQuad'),
+          uView: gl.getUniformLocation(photoProg, 'uView'),
+          uProj: gl.getUniformLocation(photoProg, 'uProj'),
+          uTime: gl.getUniformLocation(photoProg, 'uTime'),
+          uMorph: gl.getUniformLocation(photoProg, 'uMorph'),
+          uGridSize: gl.getUniformLocation(photoProg, 'uGridSize'),
+          uCrackColor: gl.getUniformLocation(photoProg, 'uCrackColor'),
+          uPhotoTex: gl.getUniformLocation(photoProg, 'uPhotoTex'),
+          uTearTex: gl.getUniformLocation(photoProg, 'uTearTex')
+        };
+
+        const pLoc = {
+          aPhotoPos: gl.getAttribLocation(pProg, 'aPhotoPos'),
+          aPhotoCol: gl.getAttribLocation(pProg, 'aPhotoCol'),
+          aShard: gl.getAttribLocation(pProg, 'aShard'),
+          aTargetPos: gl.getAttribLocation(pProg, 'aTargetPos'),
+          aMeta: gl.getAttribLocation(pProg, 'aMeta'),
+          aExtra: gl.getAttribLocation(pProg, 'aExtra'),
+          uView: gl.getUniformLocation(pProg, 'uView'),
+          uProj: gl.getUniformLocation(pProg, 'uProj'),
+          uTime: gl.getUniformLocation(pProg, 'uTime'),
+          uMorph: gl.getUniformLocation(pProg, 'uMorph'),
+          uScalePx: gl.getUniformLocation(pProg, 'uScalePx'),
+          uCellPx: gl.getUniformLocation(pProg, 'uCellPx'),
+          uPass: gl.getUniformLocation(pProg, 'uPass'),
+          uMaxPointSize: gl.getUniformLocation(pProg, 'uMaxPointSize'),
+          uPhotoMix: gl.getUniformLocation(pProg, 'uPhotoMix'),
+          uTreeDeep: gl.getUniformLocation(pProg, 'uTreeDeep'),
+          uTreeMid: gl.getUniformLocation(pProg, 'uTreeMid'),
+          uTreeBright: gl.getUniformLocation(pProg, 'uTreeBright'),
+          uRingColor: gl.getUniformLocation(pProg, 'uRingColor'),
+          uCrackColor: gl.getUniformLocation(pProg, 'uCrackColor')
+        };
+
+        const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+        const maxPointSize = range && range[1] ? Math.min(range[1], 64.0) : 32.0;
+
+        let cssW = 1;
+        let cssH = 1;
+        let width = 1;
+        let height = 1;
+        let dpr = 1;
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          cssW = Math.max(1, window.innerWidth);
+          cssH = Math.max(1, window.innerHeight);
+          width = Math.max(1, Math.floor(cssW * dpr));
+          height = Math.max(1, Math.floor(cssH * dpr));
+          if (glCanvas.width !== width || glCanvas.height !== height) {
+            glCanvas.width = width;
+            glCanvas.height = height;
+            fxCanvas.width = width;
+            fxCanvas.height = height;
+          }
+          gl.viewport(0, 0, width, height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function bindAttr(buf, loc, size) {
+          if (loc < 0) return;
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+        }
+
+        const fovRad = 42 * Math.PI / 180;
+        const tanHalfFov = Math.tan(fovRad * 0.5);
+        const projScaleFactor = 1.0 / (2.0 * tanHalfFov);
+
+        function tick(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+
+          if (!paused) {
+            animTime += dt;
+            if (seq.autoPlay) {
+              if (seq.holdTimer > 0) {
+                seq.holdTimer -= dt;
+              } else {
+                seq.targetMorph = 1.0;
+                seq.autoPlay = false;
+              }
+            }
+            const morphRate = seq.targetMorph > seq.morph ? 0.21 : 0.32;
+            if (seq.morph < seq.targetMorph) {
+              seq.morph = Math.min(seq.targetMorph, seq.morph + dt * morphRate);
+            } else if (seq.morph > seq.targetMorph) {
+              seq.morph = Math.max(seq.targetMorph, seq.morph - dt * morphRate);
+            }
+            updateShatterButton();
+          }
+
+          if (!camera.dragging) {
+            camera.idleSeconds += dt;
+            if (seq.morph > 0.85 && camera.idleSeconds > 1.8) {
+              camera.targetYaw += dt * 0.075;
+            }
+          } else {
+            camera.idleSeconds = 0;
+          }
+
+          const smooth = 1.0 - Math.exp(-dt * 8.0);
+          camera.yaw += (camera.targetYaw - camera.yaw) * smooth;
+          camera.pitch += (camera.targetPitch - camera.pitch) * smooth;
+          camera.zoom += (camera.targetZoom - camera.zoom) * smooth;
+
+          const aspect = width / height;
+          const portraitAdjust = aspect < 1.0 ? Math.min(1.85, 1.06 / Math.max(0.45, aspect)) : 1.0;
+          const camDist = 6.35 * portraitAdjust / camera.zoom;
+
+          const proj = buildPerspective(fovRad, aspect, 0.1, 40.0);
+          const view = buildViewMatrix(camera.yaw, camera.pitch, camDist);
+          const mode = FUSION_MODES[modeIndex];
+
+          gl.clearColor(0.016, 0.031, 0.078, 1.0);
+          gl.clearDepth(1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          // Pass 0: Aurora Borealis Sky, Mountains & Mirror Ice
+          gl.disable(gl.DEPTH_TEST);
+          gl.depthMask(false);
+          gl.disable(gl.BLEND);
+          gl.useProgram(bgProg);
+          bindAttr(quadBuf, bgLoc.aQuad, 2);
+          gl.uniform1f(bgLoc.uTime, animTime);
+          gl.uniform1f(bgLoc.uMorph, seq.morph);
+          gl.uniform1f(bgLoc.uCamFwdY, view.fwdY);
+          gl.uniform1f(bgLoc.uTanHalfFov, tanHalfFov);
+          gl.uniform1f(bgLoc.uAspect, aspect);
+          gl.uniform3fv(bgLoc.uSkyTop, mode.skyTop);
+          gl.uniform3fv(bgLoc.uSkyHorizon, mode.skyHorizon);
+          gl.uniform3fv(bgLoc.uAuroraA, mode.auroraA);
+          gl.uniform3fv(bgLoc.uAuroraB, mode.auroraB);
+          gl.uniform3fv(bgLoc.uTreeBright, mode.treeBright);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          // Pass 0.5: HD 3D Floating Photo Quad
+          if (seq.morph < 0.72) {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            gl.useProgram(photoProg);
+            bindAttr(photoQuadBuf, photoLoc.aPhotoQuad, 4);
+            gl.uniformMatrix4fv(photoLoc.uView, false, view);
+            gl.uniformMatrix4fv(photoLoc.uProj, false, proj);
+            gl.uniform1f(photoLoc.uTime, animTime);
+            gl.uniform1f(photoLoc.uMorph, seq.morph);
+            gl.uniform2f(photoLoc.uGridSize, currentData.cols, currentData.rows);
+            gl.uniform3fv(photoLoc.uCrackColor, mode.crackColor);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, photoTex);
+            gl.uniform1i(photoLoc.uPhotoTex, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, tearTex);
+            gl.uniform1i(photoLoc.uTearTex, 1);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+
+          // Particle program
+          gl.useProgram(pProg);
+          bindAttr(buffers.aPhotoPos, pLoc.aPhotoPos, 3);
+          bindAttr(buffers.aPhotoCol, pLoc.aPhotoCol, 3);
+          bindAttr(buffers.aShard, pLoc.aShard, 4);
+          bindAttr(buffers.aTargetPos, pLoc.aTargetPos, 3);
+          bindAttr(buffers.aMeta, pLoc.aMeta, 4);
+          bindAttr(buffers.aExtra, pLoc.aExtra, 4);
+
+          gl.uniformMatrix4fv(pLoc.uView, false, view);
+          gl.uniformMatrix4fv(pLoc.uProj, false, proj);
+          gl.uniform1f(pLoc.uTime, animTime);
+          gl.uniform1f(pLoc.uMorph, seq.morph);
+          gl.uniform1f(pLoc.uScalePx, height * 0.0135 * (aspect < 1.0 ? 0.92 : 1.0));
+          gl.uniform1f(pLoc.uCellPx, currentData.cellWorld * height * projScaleFactor);
+          gl.uniform1f(pLoc.uMaxPointSize, maxPointSize);
+          gl.uniform1f(pLoc.uPhotoMix, mode.photoMix);
+
+          gl.uniform3fv(pLoc.uTreeDeep, mode.treeDeep);
+          gl.uniform3fv(pLoc.uTreeMid, mode.treeMid);
+          gl.uniform3fv(pLoc.uTreeBright, mode.treeBright);
+          gl.uniform3fv(pLoc.uRingColor, mode.ringColor);
+          gl.uniform3fv(pLoc.uCrackColor, mode.crackColor);
+
+          // Pass 1: Crisp opaque crystal needles & base rings
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          gl.uniform1f(pLoc.uPass, 0.0);
+          gl.drawArrays(gl.POINTS, 0, currentData.count);
+
+          // Pass 2: Soft additive bloom sprites
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.uniform1f(pLoc.uPass, 1.0);
+          gl.drawArrays(gl.POINTS, 0, currentData.count);
+          gl.depthMask(true);
+
+          // Top 2D Synchronized Overlay
+          draw2DOverlay(cssW, cssH, dpr, view, proj, animTime, seq.morph, mode);
+
+          requestAnimationFrame(tick);
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      function runFallback() {
+        let cssW = 1;
+        let cssH = 1;
+        let dpr = 1;
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          cssW = Math.max(1, window.innerWidth);
+          cssH = Math.max(1, window.innerHeight);
+          fxCanvas.width = Math.floor(cssW * dpr);
+          fxCanvas.height = Math.floor(cssH * dpr);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        uploadImageHook = function (imgEl) {
+          currentData = buildParticleDataFromImage(imgEl);
+        };
+
+        function tick(nowMs) {
+          const dt = Math.min(0.05, Math.max(0.0, (nowMs - lastFrameMs) * 0.001));
+          lastFrameMs = nowMs;
+          if (!paused) {
+            animTime += dt;
+            if (seq.autoPlay) {
+              if (seq.holdTimer > 0) seq.holdTimer -= dt;
+              else { seq.targetMorph = 1.0; seq.autoPlay = false; }
+            }
+            seq.morph += (seq.targetMorph - seq.morph) * Math.min(1, dt * 1.4);
+          }
+
+          const aspect = cssW / cssH;
+          const camDist = 6.35 * (aspect < 1.0 ? 1.35 : 1.0) / camera.zoom;
+          const proj = buildPerspective(42 * Math.PI / 180, aspect, 0.1, 40.0);
+          const view = buildViewMatrix(camera.yaw, camera.pitch, camDist);
+
+          fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          fxCtx.fillStyle = '#071022';
+          fxCtx.fillRect(0, 0, cssW, cssH);
+          draw2DOverlay(cssW, cssH, dpr, view, proj, animTime, seq.morph, FUSION_MODES[modeIndex]);
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // -----------------------------------------------------------------------
+      // Image Loading & Controls
+      // -----------------------------------------------------------------------
+      function loadUserImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            if (uploadImageHook) {
+              uploadImageHook(img);
+            }
+            resetToPhoto(true);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function resetToPhoto(autoPlay) {
+        bumpIdle();
+        seq.morph = 0.0;
+        seq.targetMorph = 0.0;
+        seq.holdTimer = 1.85;
+        seq.autoPlay = Boolean(autoPlay);
+        camera.targetYaw = 0.0;
+        camera.targetPitch = 0.0;
+        camera.targetZoom = 1.0;
+        if (paused) {
+          paused = false;
+          btnPause.textContent = '暂停';
+        }
+        updateShatterButton();
+      }
+
+      function toggleShatter() {
+        bumpIdle();
+        seq.autoPlay = false;
+        seq.holdTimer = 0;
+        if (seq.targetMorph > 0.5 || seq.morph > 0.5) {
+          seq.targetMorph = 0.0;
+        } else {
+          seq.targetMorph = 1.0;
+        }
+        if (paused) {
+          paused = false;
+          btnPause.textContent = '暂停';
+        }
+        updateShatterButton();
+      }
+
+      function cycleMode() {
+        bumpIdle();
+        modeIndex = (modeIndex + 1) % FUSION_MODES.length;
+        btnMode.setAttribute('data-mode', String(modeIndex));
+        modeLabel.textContent = FUSION_MODES[modeIndex].name;
+      }
+
+      function togglePause() {
+        bumpIdle();
+        paused = !paused;
+        btnPause.textContent = paused ? '继续' : '暂停';
+      }
+
+      btnUpload.addEventListener('click', function () {
+        bumpIdle();
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) {
+          loadUserImageFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      btnShatter.addEventListener('click', toggleShatter);
+      btnReplay.addEventListener('click', function () { resetToPhoto(true); });
+      btnMode.addEventListener('click', cycleMode);
+      btnPause.addEventListener('click', togglePause);
+
+      let dragCounter = 0;
+      window.addEventListener('dragenter', function (e) {
+        e.preventDefault();
+        dragCounter++;
+        dropOverlay.classList.add('visible');
+      });
+      window.addEventListener('dragover', function (e) {
+        e.preventDefault();
+      });
+      window.addEventListener('dragleave', function (e) {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) dropOverlay.classList.remove('visible');
+      });
+      window.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.remove('visible');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadUserImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      fxCanvas.addEventListener('pointerdown', function (e) {
+        bumpIdle();
+        camera.dragging = true;
+        camera.moved = false;
+        camera.downX = e.clientX;
+        camera.downY = e.clientY;
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        if (fxCanvas.setPointerCapture) {
+          try { fxCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      window.addEventListener('pointermove', function (e) {
+        bumpIdle();
+        if (!camera.dragging) return;
+        const dx = e.clientX - camera.lastX;
+        const dy = e.clientY - camera.lastY;
+        if (Math.hypot(e.clientX - camera.downX, e.clientY - camera.downY) > 5) {
+          camera.moved = true;
+        }
+        camera.lastX = e.clientX;
+        camera.lastY = e.clientY;
+        camera.targetYaw += dx * 0.0065;
+        camera.targetPitch = Math.max(-0.22, Math.min(0.45, camera.targetPitch + dy * 0.0045));
+      });
+
+      window.addEventListener('pointerup', function () {
+        if (camera.dragging && !camera.moved && seq.morph < 0.35) {
+          seq.autoPlay = false;
+          seq.holdTimer = 0;
+          seq.targetMorph = 1.0;
+          updateShatterButton();
+        }
+        camera.dragging = false;
+      });
+      window.addEventListener('pointercancel', function () {
+        camera.dragging = false;
+      });
+
+      fxCanvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        bumpIdle();
+        camera.targetZoom = Math.max(0.65, Math.min(1.75, camera.targetZoom - e.deltaY * 0.0008));
+      }, { passive: false });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyR') {
+          resetToPhoto(true);
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          togglePause();
+        } else if (e.code === 'KeyH') {
+          controlsEl.classList.toggle('hidden');
+        }
+      });
+
+      if (gl) {
+        try {
+          runWebGL();
+        } catch (err) {
+          console.error('WebGL initialization failed, falling back to 2D:', err);
+          runFallback();
+        }
+      } else {
+        runFallback();
+      }
+    })();
+  </script>
+</body>
+</html>
